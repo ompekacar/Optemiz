@@ -3,7 +3,7 @@
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 [![Latest Release](https://img.shields.io/badge/Latest-v2.1.3-brightgreen)](https://github.com/ompekacar/Optemiz/releases/tag/v2.1.3)
 
-# 🚀 Optemiz v2.1.3
+# 🚀 Optemiz v2.1.4
 
 **Windows için Tam Otomatik Sistem Bakım ve Optimizasyon Aracı**
 
