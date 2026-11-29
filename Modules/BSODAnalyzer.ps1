@@ -7,7 +7,7 @@ Write-Log "BSOD Analizi modülü başladı" "INFO" "BSODAnalyzer"
 function Show-BSODMenu {
     Clear-Host
     Write-Host "`n╔════════════════════════════════════════════════════════════╗" -ForegroundColor Green
-    Write-Host "║              💥 BSOD ANALİZİ v2.1                            ║" -ForegroundColor Green
+    Write-Host "║              💥 BSOD ANALİZİ v2.1                           ║" -ForegroundColor Green
     Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Green
     Write-Host ""
 
