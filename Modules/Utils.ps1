@@ -1,6 +1,7 @@
-﻿# =============================================
-# Utils.ps1 - Optemiz v2.1.3 (Geliştirilmiş - FINAL)
+# =============================================
+# Utils.ps1 - Optemiz v2.1.4
 # Admin kontrol, error handling, merkezi menü
+# RAM/CPU ölçüm düzeltmeleri
 # =============================================
 
 $LogFolder = "$PSScriptRoot\..\Logs"
@@ -15,13 +16,6 @@ $RunID       = Get-Date -Format "yyyyMMdd_HHmmss"
 
 # ====================== ADMIN KONTROL ======================
 function Test-AdminRights {
-    <#
-    .SYNOPSIS
-    Scriptin yönetici (Administrator) yetkisiyle çalışıp çalışmadığını kontrol eder
-    
-    .RETURNS
-    $true veya $false
-    #>
     try {
         $isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")
         return $isAdmin
@@ -30,7 +24,6 @@ function Test-AdminRights {
     }
 }
 
-# Admin yoksa programı durdur
 if (-not (Test-AdminRights)) {
     Write-Host "`n❌ HATA: Bu script Yönetici (Administrator) yetkisiyle çalıştırılmalıdır!" -ForegroundColor Red
     Write-Host "   Lütfen Start-Optemiz.bat dosyasını 'Yönetici olarak çalıştır' seçeneğiyle açın." -ForegroundColor Yellow
@@ -46,7 +39,7 @@ $HtmlHeader = @"
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Optemiz v2.1.3 - Bakım Raporu</title>
+    <title>Optemiz v2.1.4 - Bakım Raporu</title>
     <style>
         body { font-family: 'Segoe UI', Consolas, monospace; background: #0f1620; color: #e0f0ff; margin: 20px; }
         h1 { color: #00ffaa; text-align: center; }
@@ -67,7 +60,7 @@ $HtmlHeader = @"
     </style>
 </head>
 <body>
-    <h1>🚀 Optemiz v2.1.3 - Bakım Raporu</h1>
+    <h1>🚀 Optemiz v2.1.4 - Bakım Raporu</h1>
     <p class="subtitle">Çalıştırma ID: $RunID | Tarih: $(Get-Date -Format "dd MMMM yyyy HH:mm:ss")</p>
     <table>
         <tr>
@@ -82,16 +75,6 @@ $HtmlHeader | Out-File -FilePath $HtmlLogPath -Encoding UTF8 -Force
 
 # ====================== GELIŞTIRILMIŞ LOGGING ======================
 function Write-Log {
-    <#
-    .SYNOPSIS
-    Hem konsola hem de dosyaya log kaydı yapan merkezi logging fonksiyonu
-    
-    .PARAMETERS
-    $Message: Log mesajı
-    $Level: Log seviyesi (SUCCESS, ERROR, WARNING, INFO)
-    $Module: Hangi modülden geldiği
-    $AdditionalInfo: Ek bilgi (opsiyonel)
-    #>
     param(
         [string]$Message, 
         [string]$Level = "INFO", 
@@ -129,10 +112,6 @@ function Write-Log {
 
 # ====================== REGISTRY BACKUP ======================
 function Backup-Registry {
-    <#
-    .SYNOPSIS
-    Registry yedeği alır. Hata durumunda kontrol eder.
-    #>
     param([string]$ModuleName = "General")
     
     try {
@@ -157,15 +136,8 @@ function Backup-Registry {
 
 # ====================== INTERNET BAĞLANTISI KONTROLÜ ======================
 function Test-InternetConnection {
-    <#
-    .SYNOPSIS
-    Internet bağlantısını test eder (Google DNS'e ping atar)
-    
-    .RETURNS
-    $true veya $false
-    #>
     try {
-        $result = Test-Connection -ComputerName 8.8.8.8 -Count 1 -ErrorAction Stop -TimeoutSeconds 3
+        $null = Test-Connection -ComputerName 8.8.8.8 -Count 1 -ErrorAction Stop -TimeoutSeconds 3
         return $true
     } catch {
         return $false
@@ -174,15 +146,6 @@ function Test-InternetConnection {
 
 # ====================== MERKEZI MENÜ SISTEMI ======================
 function Show-ModuleMenu {
-    <#
-    .SYNOPSIS
-    Tüm modüller için merkezi menü yapısı. Kodun tekrarını azaltır.
-    
-    .PARAMETERS
-    $Title: Menü başlığı
-    $Options: Seçenekler hashtable (@{"1" = "Seçenek 1", "2" = "Seçenek 2"})
-    $ActionBlock: Her seçenek için çalıştırılacak scriptblock
-    #>
     param(
         [string]$Title,
         [hashtable]$Options,
@@ -196,7 +159,6 @@ function Show-ModuleMenu {
         Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
         Write-Host ""
         
-        # Seçenekleri sırayla göster
         $Options.GetEnumerator() | Sort-Object { [int]$_.Key } | ForEach-Object {
             Write-Host "   $($_.Key). $($_.Value)" -ForegroundColor Yellow
         }
@@ -227,18 +189,6 @@ function Show-ModuleMenu {
 
 # ====================== SAFE DOSYA SILME ======================
 function Remove-FileSafely {
-    <#
-    .SYNOPSIS
-    Dosyaları güvenli bir şekilde siler (uyarı + onay)
-    
-    .PARAMETERS
-    $Path: Silinecek dosyanın yolu
-    $Description: Kullanıcı için açıklama
-    $Force: $true ise uyarı göstermez
-    
-    .RETURNS
-    @{ Success = $true/$false; Message = ""; Removed = sayı }
-    #>
     param(
         [string]$Path,
         [string]$Description = "",
@@ -276,19 +226,6 @@ function Remove-FileSafely {
 
 # ====================== REGISTRY DEĞER YAZMA (SAFE) ======================
 function Set-RegistrySafely {
-    <#
-    .SYNOPSIS
-    Registry değerlerini güvenli bir şekilde yazar
-    
-    .PARAMETERS
-    $Path: Registry yolu
-    $Name: Değer adı
-    $Value: Yazılacak değer
-    $Type: Veri tipi (DWord, String, vb.)
-    
-    .RETURNS
-    $true veya $false
-    #>
     param(
         [string]$Path,
         [string]$Name,
@@ -297,13 +234,11 @@ function Set-RegistrySafely {
     )
     
     try {
-        # Path yoksa oluştur
         if (-not (Test-Path $Path)) {
             New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
             Write-Log "Registry yolu oluşturuldu: $Path" "INFO" "" ""
         }
         
-        # Değer yaz
         Set-ItemProperty -Path $Path -Name $Name -Value $Value -Type $Type -Force -ErrorAction Stop
         Write-Log "Registry yazıldı: $Name=$Value" "SUCCESS" "" $Path
         return $true
@@ -322,35 +257,43 @@ $global:ErrorCount = 0
 function Get-SystemSnapshot {
     <#
     .SYNOPSIS
-    Sistemin şu anki durumunu alır (RAM, Disk, CPU)
-    
-    .RETURNS
-    Hashtable ile sistem bilgileri
+    Sistemin şu anki durumunu alır (RAM, Disk)
+    FreePhysicalMemory / TotalVisibleMemorySize → KB cinsindendir.
     #>
     try {
         $osInfo = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
-        
-        $snapshot = @{
-            FreeRAM_GB       = [math]::Round($osInfo.FreePhysicalMemory / 1MB, 2)
-            FreeDiskSpace_GB = [math]::Round((Get-PSDrive C -ErrorAction SilentlyContinue).Free / 1GB, 2)
+        $drive  = Get-PSDrive C -ErrorAction SilentlyContinue
+
+        # KB → GB dönüşümü (/ 1MB doğru çalışır)
+        $totalRamGB = [math]::Round($osInfo.TotalVisibleMemorySize / 1MB, 2)
+        $freeRamGB  = [math]::Round($osInfo.FreePhysicalMemory / 1MB, 2)
+        $usedRamGB  = [math]::Round($totalRamGB - $freeRamGB, 2)
+        $usedPct    = if ($totalRamGB -gt 0) { [math]::Round(($usedRamGB / $totalRamGB) * 100, 1) } else { 0 }
+
+        $freeDiskGB = if ($drive) { [math]::Round($drive.Free / 1GB, 2) } else { 0 }
+
+        return @{
+            TotalRAM_GB      = $totalRamGB
+            FreeRAM_GB       = $freeRamGB
+            UsedRAM_GB       = $usedRamGB
+            UsedRAM_Percent  = $usedPct
+            FreeDiskSpace_GB = $freeDiskGB
             Timestamp        = Get-Date
         }
-        
-        return $snapshot
     } catch {
         Write-Log "Sistem snapshot hatası: $($_.Exception.Message)" "ERROR" "SystemMonitor"
-        return @{ FreeRAM_GB = 0; FreeDiskSpace_GB = 0; Timestamp = Get-Date }
+        return @{
+            TotalRAM_GB = 0; FreeRAM_GB = 0; UsedRAM_GB = 0; UsedRAM_Percent = 0
+            FreeDiskSpace_GB = 0; Timestamp = Get-Date
+        }
     }
 }
 
 function Start-SystemMonitoring {
-    <#
-    .SYNOPSIS
-    Bakımın başında sistem durumunu kaydeder
-    #>
     try {
+        Start-Sleep -Milliseconds 800
         $global:StartSnapshot = Get-SystemSnapshot
-        Write-Log "Sistem durumu kaydedildi" "INFO" "Monitor" "RAM=$($StartSnapshot.FreeRAM_GB)GB, Disk=$($StartSnapshot.FreeDiskSpace_GB)GB"
+        Write-Log "Sistem durumu kaydedildi" "INFO" "Monitor" "BoşRAM=$($global:StartSnapshot.FreeRAM_GB)GB, Kullanılan=%$($global:StartSnapshot.UsedRAM_Percent), Disk=$($global:StartSnapshot.FreeDiskSpace_GB)GB"
     } catch {
         Write-Log "Sistem izleme başlatılamadı: $($_.Exception.Message)" "ERROR" "Monitor"
     }
@@ -358,10 +301,6 @@ function Start-SystemMonitoring {
 
 # ====================== HTML RAPOR FOOTER ======================
 function Close-HtmlReport {
-    <#
-    .SYNOPSIS
-    HTML raporunu kapatır ve özet istatistikleri ekler
-    #>
     try {
         $HtmlFooter = @"
     </table>
@@ -380,7 +319,7 @@ $( if ($global:OperationCount -gt 0) { [math]::Round(($global:SuccessCount / $gl
     
     <div class="footer">
         <p>
-            🚀 <strong>Optemiz v2.1.3</strong> | Sistem Bakım ve Optimizasyon Aracı<br>
+            🚀 <strong>Optemiz v2.1.4</strong> | Sistem Bakım ve Optimizasyon Aracı<br>
             Geliştirici: Grok & Oğuz | <a href="https://github.com/ompekacar/Optemiz" style="color: #00ddff;">GitHub Repository</a><br>
             Rapor Tarihi: $(Get-Date -Format "dd MMMM yyyy HH:mm:ss")<br>
             <br>
@@ -401,5 +340,5 @@ $( if ($global:OperationCount -gt 0) { [math]::Round(($global:SuccessCount / $gl
 }
 
 # ====================== BAŞLANGIÇ LOG ======================
-Write-Log "Optemiz v2.1.3 başarıyla başlatıldı" "SUCCESS" "System" "Admin: $(Test-AdminRights)"
+Write-Log "Optemiz v2.1.4 başarıyla başlatıldı" "SUCCESS" "System" "Admin: $(Test-AdminRights)"
 Write-Log "═════════════════════════════════════════" "INFO" "System" ""
