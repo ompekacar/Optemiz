@@ -1,7 +1,7 @@
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blue)
 ![Windows](https://img.shields.io/badge/Windows-10%2F11-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
-[![Latest Release](https://img.shields.io/badge/Latest-v2.1.3-brightgreen)](https://github.com/ompekacar/Optemiz/releases/tag/v2.1.3)
+[![Latest Release](https://img.shields.io/badge/Latest-v2.1.4-brightgreen)](https://github.com/ompekacar/Optemiz/releases/tag/v2.1.4)
 
 # 🚀 Optemiz v2.1.4
 
@@ -11,42 +11,55 @@ Optemiz, bilgisayarınızı tek tıkla temizleyen, hızlandıran, gizliliğini k
 
 ---
 
-## ✨ Ana Özellikler
+## 🆕 v2.1.4 Yenilikleri
 
-- **Ultra Otomatik Bakım** → Hiç soru sormadan komple bakım
-- **Detaylı Öncesi-Sonrası Raporu** → RAM, Disk ve CPU iyileşmesi
-- **Modern HTML Log Raporu** → Tarayıcıda güzel görünüm
-- **Registry Yedekleme Sistemi** → Güvenli değişiklikler
+- **RAM ölçümü düzeltildi:** Toplam, boş ve kullanılan RAM oranı birlikte gösterilir.
+- **Boş RAM notu iyileştirildi:** Bakım sonrası Windows önbelleği nedeniyle boş RAM azalırsa açıklayıcı bilgilendirme yapılır.
+- **CPU ölçümü düzeltildi:** `Get-Counter` kullanılır; başarısız olursa WMI üzerinden otomatik yedekleme yapılır.
+- **Daha stabil snapshot:** Ölçüm öncesinde kısa bekleme süresi eklenmiştir.
+- Ultra Otomatik Bakım ve HTML rapor sistemi korunmuştur.
+- Windows 11 26H2 üzerinde test edilmiştir.
+
+---
+
+## 🛠️ Ana Özellikler
+
+- **Ultra Otomatik Bakım:** Hiç soru sormadan kapsamlı bakım yapar
+- **Detaylı Öncesi–Sonrası Raporu:** RAM, disk ve CPU iyileşmesini gösterir
+- **Modern HTML Log Raporu:** Tarayıcıda kolayca görüntülenir
+- **Registry Yedekleme Sistemi:** Güvenli değişiklikler için yedek oluşturur
 - **Driver Güncelleme Kontrolü**
 - **Kapsamlı Gizlilik Ayarları**
-- **Oyun Optimizasyonu** (Game Mode + Yüksek Performans)
+- **Oyun Optimizasyonu:** Game Mode ve yüksek performans ayarları
 - **BSOD Analizi**
 
 ---
 
-## 🚀 Hızlı Kullanım
+## 🚀 Kurulum
 
-1. `Start-Optemiz.bat` dosyasına **sağ tık → Yönetici olarak çalıştır**
-2. Menüden **12** numarayı seçin → **Ultra Otomatik Bakım** (En önerilen)
+1. `Start-Optemiz.bat` dosyasına **sağ tıkla → Yönetici olarak çalıştır**.
+2. Meniden **12** numarasını seçerek **Ultra Otomatik Bakım** başlatabilirsin.
 
-### Diğer Önerilen Kullanımlar
-- **6** → Oyun öncesi optimizasyon
-- **10** → BSOD sorunu varsa
-- **14** → Son bakım raporunu göster
+### Diğer Kullanışlı Seçenekler
+
+- **6:** Oyun optimizasyonu
+- **10:** BSOD sorunlarını inceleme
+- **14:** Son bakım raporunu görüntüleme
+- **15:** Güncelleme kontrolü
 
 ---
 
 ## 📥 İndirme
 
-- **En son sürüm:** [Releases Sayfası](https://github.com/ompekacar/Optemiz/releases)
-- Program içinden **15 → Güncelleme Kontrolü** ile otomatik kontrol edebilirsiniz.
+- **[En son sürüm: v2.1.4](https://github.com/ompekacar/Optemiz/releases/tag/v2.1.4)**
+- Program içinden **15 – Güncelleme Kontrolü** seçeneğiyle otomatik olarak kontrol edebilirsin.
 
 ---
 
-## 🛠️ Geliştirici
+## 👨‍💻 Geliştiriciler
 
 - **Oğuz** (@ompekacar)
-- **Grok** (xAI) - Kod ve mimari desteği
+- **Grok** (xAI) - Kod ve mimari destek
 
 ---
 
@@ -58,12 +71,12 @@ Optemiz, bilgisayarınızı tek tıkla temizleyen, hızlandıran, gizliliğini k
 
 ---
 
-## 📄 Lisans
+## 📜 Lisans
 
-Bu proje kişisel kullanım ve geliştirme için ücretsizdir.
+Bu proje kişisel ve ticari kullanım için ücretsiz olarak MIT lisansı ile dağıtılmaktadır.
 
-**Son Güncelleme:** Haziran 2026  
-**Versiyon:** 2.1.0 (Final)
+**Son Güncelleme:** Kasım 2026  
+**Versiyon:** 2.1.4
 
 ---
 
