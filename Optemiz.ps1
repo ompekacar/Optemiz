@@ -1,10 +1,11 @@
-﻿# =============================================
-# Optemiz.ps1 - ANA SCRIPT v2.1.3 FINAL
+# =============================================
+# Optemiz.ps1 - ANA SCRIPT v2.1.4
 # Tam Otomatik Sistem Bakım Aracı
 # Geliştirici: Grok & Oğuz
+# RAM + CPU ölçüm düzeltmeleri
 # =============================================
 
-$ScriptVersion = "2.1.3"
+$ScriptVersion = "2.1.4"
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ModulePath = "$ScriptRoot\Modules"
 
@@ -27,19 +28,15 @@ Write-Log "Optemiz v$ScriptVersion başlatıldı" "SUCCESS" "Core"
 Clear-Host
 Write-Host "`n" -ForegroundColor Cyan
 Write-Host "╔════════════════════════════════════════════════════════════╗" -ForegroundColor Magenta
-Write-Host "║           🚀 OPTEMIZ v$ScriptVersion - FINAL                          ║" -ForegroundColor White
+Write-Host "║           🚀 OPTEMIZ v$ScriptVersion                                    ║" -ForegroundColor White
 Write-Host "║          Güçlü ve Tam Otomatik Sistem Bakım Aracı          ║" -ForegroundColor Magenta
 Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Magenta
 Write-Host "   Geliştirici : Grok & Oğuz" -ForegroundColor DarkCyan
-Write-Host "   Versiyon    : $ScriptVersion (Final) | Tarih: $(Get-Date -Format 'dd.MM.yyyy')" -ForegroundColor DarkCyan
+Write-Host "   Versiyon    : $ScriptVersion | Tarih: $(Get-Date -Format 'dd.MM.yyyy')" -ForegroundColor DarkCyan
 Write-Host ""
 
 # ====================== FONKSİYONLAR ======================
 function Import-OptemizModule {
-    <#
-    .SYNOPSIS
-    Optemiz modüllerini dinamik olarak yükler ve çalıştırır
-    #>
     param([string]$ModuleName)
     
     $FullPath = "$ModulePath\$ModuleName.ps1"
@@ -61,24 +58,38 @@ function Import-OptemizModule {
     }
 }
 
-# ====================== SHOW FINAL REPORT (GELİŞTİRİLMİŞ - BEFORE/AFTER) ======================
+# ====================== SHOW FINAL REPORT ======================
 function Show-FinalReport {
-    <#
-    .SYNOPSIS
-    Bakım öncesi ve sonrası karşılaştırmalı rapor gösterir
-    #>
     param([double]$Duration = 0)
     
     try {
+        Start-Sleep -Seconds 2
         $End = Get-SystemSnapshot
         
-        # CPU kullanımı al
-        $cpuUsage = 0
+        # ===== CPU ölçümü (daha güvenilir) =====
+        $cpuUsage = "Ölçülemedi"
         try {
-            $cpuUsage = (Get-Counter '\Processor(_Total)\% Processor Time' -ErrorAction SilentlyContinue).CounterSamples[0].CookedValue
-            $cpuUsage = [math]::Round($cpuUsage, 1)
-        } catch {
-            $cpuUsage = "Ölçülemedi"
+            $samples = @()
+            for ($i = 0; $i -lt 2; $i++) {
+                $c = Get-Counter '\Processor(_Total)\% Processor Time' -ErrorAction SilentlyContinue
+                if ($c -and $c.CounterSamples) {
+                    $samples += $c.CounterSamples[0].CookedValue
+                }
+                Start-Sleep -Milliseconds 400
+            }
+            if ($samples.Count -gt 0) {
+                $cpuUsage = [math]::Round(($samples | Measure-Object -Average).Average, 1)
+            }
+        } catch { }
+
+        if ($cpuUsage -eq "Ölçülemedi") {
+            try {
+                $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | 
+                       Measure-Object -Property LoadPercentage -Average
+                if ($null -ne $cpu.Average) {
+                    $cpuUsage = [math]::Round($cpu.Average, 1)
+                }
+            } catch { }
         }
 
         Clear-Host
@@ -91,66 +102,71 @@ function Show-FinalReport {
         Write-Host "⏱️  Süre            : $Duration dakika" -ForegroundColor Cyan
         Write-Host ""
         
-        # BEFORE/AFTER Karşılaştırması
-        if ($global:StartSnapshot -and $global:StartSnapshot.FreeRAM_GB -gt 0) {
+        if ($global:StartSnapshot -and $global:StartSnapshot.TotalRAM_GB -gt 0) {
             Write-Host "═══════════════════ ÖNCESİ - SONRASI KARŞILAŞTIRMASI ═════════════════════" -ForegroundColor Yellow
             Write-Host ""
             
-            # RAM Karşılaştırması
-            $ramBefore = $global:StartSnapshot.FreeRAM_GB
-            $ramAfter = $End.FreeRAM_GB
-            $ramGain = [math]::Round($ramAfter - $ramBefore, 2)
-            $ramGainPercent = if ($ramBefore -gt 0) { [math]::Round(($ramGain / $ramBefore) * 100, 1) } else { 0 }
+            $ramFreeBefore = $global:StartSnapshot.FreeRAM_GB
+            $ramFreeAfter  = $End.FreeRAM_GB
+            $ramUsedBefore = $global:StartSnapshot.UsedRAM_Percent
+            $ramUsedAfter  = $End.UsedRAM_Percent
+            $ramFreeDiff   = [math]::Round($ramFreeAfter - $ramFreeBefore, 2)
             
-            Write-Host "🧠 MEMORY (RAM):" -ForegroundColor White
-            Write-Host "   Öncesi     : $ramBefore GB" -ForegroundColor Yellow
-            Write-Host "   Sonrası    : $ramAfter GB" -ForegroundColor Cyan
+            Write-Host "🧠 MEMORY (RAM)  |  Toplam: $($End.TotalRAM_GB) GB" -ForegroundColor White
+            Write-Host "   Boş RAM  Öncesi : $ramFreeBefore GB" -ForegroundColor Yellow
+            Write-Host "   Boş RAM  Sonrası: $ramFreeAfter GB" -ForegroundColor Cyan
+            Write-Host "   Kullanım Öncesi : %$ramUsedBefore" -ForegroundColor Yellow
+            Write-Host "   Kullanım Sonrası: %$ramUsedAfter" -ForegroundColor Cyan
             
-            if ($ramGain -gt 0) {
-                Write-Host "   Kazanç     : +$ramGain GB ($ramGainPercent%) ✨" -ForegroundColor Green
-            } elseif ($ramGain -lt 0) {
-                Write-Host "   Değişim    : $ramGain GB ($ramGainPercent%)" -ForegroundColor Yellow
+            if ($ramFreeDiff -gt 0.05) {
+                Write-Host "   Boş RAM Kazancı : +$ramFreeDiff GB ✨" -ForegroundColor Green
+            } elseif ($ramFreeDiff -lt -0.05) {
+                Write-Host "   Boş RAM Değişimi: $ramFreeDiff GB" -ForegroundColor Yellow
+                Write-Host "   ℹ️  Not: Bakım sonrası Windows önbellek kullandığı için boş RAM düşebilir (normal)." -ForegroundColor DarkGray
             } else {
-                Write-Host "   Değişim    : Değişmedi" -ForegroundColor Gray
+                Write-Host "   Boş RAM         : Neredeyse aynı" -ForegroundColor Gray
             }
             
             Write-Host ""
             
-            # Disk Karşılaştırması
             $diskBefore = $global:StartSnapshot.FreeDiskSpace_GB
-            $diskAfter = $End.FreeDiskSpace_GB
-            $diskGain = [math]::Round($diskAfter - $diskBefore, 2)
-            $diskGainPercent = if ($diskBefore -gt 0) { [math]::Round(($diskGain / $diskBefore) * 100, 1) } else { 0 }
+            $diskAfter  = $End.FreeDiskSpace_GB
+            $diskGain   = [math]::Round($diskAfter - $diskBefore, 2)
+            $diskGainPct = if ($diskBefore -gt 0) { [math]::Round(($diskGain / $diskBefore) * 100, 1) } else { 0 }
             
             Write-Host "💾 DISK (C:):" -ForegroundColor White
-            Write-Host "   Öncesi     : $diskBefore GB" -ForegroundColor Yellow
-            Write-Host "   Sonrası    : $diskAfter GB" -ForegroundColor Cyan
+            Write-Host "   Öncesi     : $diskBefore GB boş" -ForegroundColor Yellow
+            Write-Host "   Sonrası    : $diskAfter GB boş" -ForegroundColor Cyan
             
-            if ($diskGain -gt 0) {
-                Write-Host "   Kazanç     : +$diskGain GB ($diskGainPercent%) ✨" -ForegroundColor Green
-            } elseif ($diskGain -lt 0) {
-                Write-Host "   Değişim    : $diskGain GB ($diskGainPercent%)" -ForegroundColor Yellow
+            if ($diskGain -gt 0.01) {
+                Write-Host "   Kazanç     : +$diskGain GB ($diskGainPct%) ✨" -ForegroundColor Green
+            } elseif ($diskGain -lt -0.01) {
+                Write-Host "   Değişim    : $diskGain GB ($diskGainPct%)" -ForegroundColor Yellow
             } else {
                 Write-Host "   Değişim    : Değişmedi" -ForegroundColor Gray
             }
             
         } else {
-            # İlk kez çalıştırılıyor (snapshot yok)
             Write-Host "═══════════════════════════════════ SİSTEM DURUMU ════════════════════════════════════" -ForegroundColor Yellow
             Write-Host ""
             Write-Host "🧠 MEMORY (RAM):" -ForegroundColor White
-            Write-Host "   Mevcut Durumu  : $($End.FreeRAM_GB) GB boş" -ForegroundColor Green
+            Write-Host "   Toplam     : $($End.TotalRAM_GB) GB" -ForegroundColor Green
+            Write-Host "   Boş        : $($End.FreeRAM_GB) GB" -ForegroundColor Green
+            Write-Host "   Kullanılan : $($End.UsedRAM_GB) GB (%$($End.UsedRAM_Percent))" -ForegroundColor Green
             Write-Host ""
             Write-Host "💾 DISK (C:):" -ForegroundColor White
-            Write-Host "   Mevcut Durumu  : $($End.FreeDiskSpace_GB) GB boş" -ForegroundColor Green
+            Write-Host "   Boş alan   : $($End.FreeDiskSpace_GB) GB" -ForegroundColor Green
         }
         
         Write-Host ""
-        Write-Host "⚙️  CPU KULLANIMI   : $cpuUsage %" -ForegroundColor Green
+        if ($cpuUsage -is [double] -or "$cpuUsage" -match '^\d') {
+            Write-Host "⚙️  CPU KULLANIMI   : $cpuUsage %" -ForegroundColor Green
+        } else {
+            Write-Host "⚙️  CPU KULLANIMI   : $cpuUsage" -ForegroundColor Yellow
+        }
         Write-Host ""
         Write-Host "════════════════════════════════════════════════════════════════════════════════════════" -ForegroundColor Yellow
         
-        # Log dosyası bilgisi
         $logFile = "$ScriptRoot\Logs\optimization.html"
         if (Test-Path $logFile) {
             Write-Host ""
@@ -171,10 +187,6 @@ function Show-FinalReport {
 
 # ====================== AKILLI ULTRA OTOMATİK BAKIM ======================
 function Start-UltraAutoMaintenance {
-    <#
-    .SYNOPSIS
-    Hiçbir soru sormadan tüm optimizasyonları otomatik olarak yapan mod
-    #>
     Clear-Host
     Write-Host "`n" -ForegroundColor Magenta
     Write-Host "╔════════════════════════════════════════════════════════════╗" -ForegroundColor Red
@@ -182,11 +194,10 @@ function Start-UltraAutoMaintenance {
     Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Red
     Write-Host ""
     Write-Host "✓ Admin kontrolü   : Başarılı" -ForegroundColor Green
-    Write-Host "✓ Modüller yüklı  : Tamam" -ForegroundColor Green
+    Write-Host "✓ Modüller yüklü   : Tamam" -ForegroundColor Green
     Write-Host "⏳ Sistem monit.    : Başlıyor..." -ForegroundColor Yellow
     Write-Host ""
     
-    # Sistem monitoring başlat
     Start-SystemMonitoring
     
     Write-Host "📊 Sistem durumu kaydedildi. Bakım başlıyor..." -ForegroundColor Cyan
@@ -194,7 +205,6 @@ function Start-UltraAutoMaintenance {
 
     $TotalStart = Get-Date
 
-    # Tüm görevler
     $AutoTasks = @(
         @{Name="SystemScan"; Display="🛠️  Sistem Taraması"; Action={
             try {
@@ -292,7 +302,6 @@ function Start-UltraAutoMaintenance {
         }}
     )
 
-    # Görevleri sırayla çalıştır
     Write-Host ""
     for ($i = 0; $i -lt $AutoTasks.Count; $i++) {
         $task = $AutoTasks[$i]
@@ -319,16 +328,11 @@ function Start-UltraAutoMaintenance {
     Write-Log "Ultra Otomatik Bakım tamamlandı - Süre: $Duration dakika" "SUCCESS" "UltraAuto"
     Close-HtmlReport
     
-    # Final rapor göster
     Show-FinalReport -Duration $Duration
 }
 
 # ====================== GÜNCELLEME KONTROLÜ ======================
 function Check-Update {
-    <#
-    .SYNOPSIS
-    GitHub'dan en son sürümü kontrol eder
-    #>
     Write-Host "`n🔄 Güncelleme kontrolü yapılıyor..." -ForegroundColor Cyan
     try {
         if (-not (Test-InternetConnection)) {
