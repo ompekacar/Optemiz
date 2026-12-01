@@ -1,59 +1,59 @@
-﻿@echo off
-setlocal EnableDelayedExpansion
+@echo off
+setlocal
 chcp 65001 >nul
-title 🚀 Optemiz v2.1.3 - Akıllı Launcher
+title Optemiz v2.1.4 - PowerShell 5+
 
 echo.
 echo ╔══════════════════════════════════════════════════════════════╗
-echo ║              🚀 OPTEMIZ v2.1.3 - LAUNCHER                   ║
+echo ║              🚀 OPTEMIZ v2.1.4 - LAUNCHER                   ║
 echo ║          Tam Otomatik Sistem Bakım Aracı                    ║
 echo ╚══════════════════════════════════════════════════════════════╝
 echo.
 
-set "ScriptPath=%~dp0Optemiz.ps1"
+set "ScriptDir=%~dp0"
+set "ScriptPath=%ScriptDir%Optemiz.ps1"
 
 if not exist "%ScriptPath%" (
     echo ❌ HATA: Optemiz.ps1 dosyası bulunamadı!
-    echo.
-    echo Lütfen kontrol edin:
-    echo   - Optemiz.ps1 dosyasının script ile aynı klasörde olduğundan emin olun
-    echo   - Dosya adı yazılı olarak Optemiz.ps1 olmalıdır
+    echo Lütfen Optemiz.ps1 dosyasının bu BAT dosyasıyla aynı klasörde olduğunu kontrol edin.
     echo.
     pause
     exit /b 1
 )
 
-echo [✓] Optemiz v2.1.3 scripti bulundu.
+:: Windows'un yerleşik PowerShell'ini kullan (pwsh varsa bile Windows PowerShell'i tercih et)
+set "PSExec=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%PSExec%" set "PSExec=powershell.exe"
+
+:: PowerShell 5 veya üzeri gereklidir
+"%PSExec%" -NoProfile -Command "if ($PSVersionTable.PSVersion.Major -lt 5) { exit 1 }"
+if errorlevel 1 (
+    echo ❌ HATA: PowerShell 5 veya üzeri gerekli.
+    echo Bulunan PowerShell sürümü bu program için desteklenmiyor.
+    echo.
+    pause
+    exit /b 1
+)
+
+echo [✓] Windows PowerShell 5 veya üzeri bulundu: %PSExec%
 echo.
-
-:: PowerShell sürümünü seç (pwsh varsa kullan, yoksa powershell)
-where pwsh >nul 2>nul
-if %errorlevel%==0 (set "PSExec=pwsh") else (set "PSExec=powershell")
-
-echo [✓] PowerShell sürümü: %PSExec%
-echo.
-
 echo ⏳ Yönetici izni isteniyor. Lütfen "Evet"e tıklayın...
 echo.
 
-:: Yönetici olarak çalıştır
-%PSExec% -NoProfile -ExecutionPolicy Bypass -Command ^
-"Start-Process %PSExec% -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \"%ScriptPath%\"' -Verb RunAs -Wait"
-
-:: Hata kontrolü
-if %errorlevel% neq 0 (
+:: ExecutionPolicy yalnızca bu PowerShell işlemi için Bypass olur; ayar kalıcı olarak değiştirilmez.
+:: Script klasörünü çalışma dizini yaparak yolların boşluk içermesi sorununu önle.
+set "OPTEMIZ_SCRIPT_DIR=%ScriptDir%"
+"%PSExec%" -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%PSExec%' -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File Optemiz.ps1' -WorkingDirectory $env:OPTEMIZ_SCRIPT_DIR -Verb RunAs -Wait"
+if errorlevel 1 (
     echo.
-    echo ⚠️  Bir hata oluştu. Detaylar için yukarıdaki kırmızı satırı inceleyin.
+    echo ⚠️ Başlatma sırasında bir hata oluştu veya yönetici izni reddedildi.
     echo.
-    echo Sorun devam ederse:
-    echo   1. PowerShell'i Yönetici olarak açın
-    echo   2. Şu komutu yazın:
-    echo      powershell -NoProfile -ExecutionPolicy Bypass -File "%ScriptPath%"
-    echo.
+    pause
+    exit /b 1
 )
 
 echo.
-echo ✅ Optemiz v2.1.3 kapatıldı. İyi günler dileriz 👑
+echo ✅ Optemiz v2.1.4 kapatıldı. İyi günler dileriz 👑
 echo.
 pause
 endlocal
