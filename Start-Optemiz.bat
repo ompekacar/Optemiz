@@ -3,10 +3,7 @@ setlocal
 
 set "SCRIPT_DIR=%~dp0"
 set "SCRIPT_PATH=%SCRIPT_DIR%Optemiz.ps1"
-set "PS_EXE=powershell.exe"
-
-where pwsh.exe >nul 2>nul
-if not errorlevel 1 set "PS_EXE=pwsh.exe"
+set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 
 if not exist "%SCRIPT_PATH%" (
     echo HATA: Optemiz.ps1 bulunamadi.
@@ -15,9 +12,15 @@ if not exist "%SCRIPT_PATH%" (
     exit /b 1
 )
 
-set "OPTEMIZ_PS_EXE=%PS_EXE"
+if not exist "%PS_EXE%" (
+    echo HATA: Windows PowerShell bulunamadi: "%PS_EXE%"
+    pause
+    exit /b 1
+)
+
 set "OPTEMIZ_SCRIPT_PATH=%SCRIPT_PATH%"
 set "OPTEMIZ_SCRIPT_DIR=%SCRIPT_DIR%"
+set "OPTEMIZ_PS_EXE=%PS_EXE%"
 
 echo Optemiz baslatiliyor. Lutfen Yonetici iznini onaylayin.
 "%PS_EXE%" -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process -FilePath $env:OPTEMIZ_PS_EXE -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $env:OPTEMIZ_SCRIPT_PATH + '"') -WorkingDirectory $env:OPTEMIZ_SCRIPT_DIR -Verb RunAs -Wait -PassThru -ErrorAction Stop; exit $p.ExitCode } catch { Write-Error $_; exit 1 }"
