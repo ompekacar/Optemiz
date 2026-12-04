@@ -1,5 +1,5 @@
 # =============================================
-# Utils.ps1 - Optemiz v2.1.4
+# Utils.ps1 - Optemiz v2.1.5
 # Admin kontrol, error handling, merkezi menü
 # RAM/CPU ölçüm düzeltmeleri
 # =============================================
@@ -39,7 +39,7 @@ $HtmlHeader = @"
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Optemiz v2.1.4 - Bakım Raporu</title>
+    <title>Optemiz v2.1.5 - Bakım Raporu</title>
     <style>
         body { font-family: 'Segoe UI', Consolas, monospace; background: #0f1620; color: #e0f0ff; margin: 20px; }
         h1 { color: #00ffaa; text-align: center; }
@@ -60,7 +60,7 @@ $HtmlHeader = @"
     </style>
 </head>
 <body>
-    <h1>🚀 Optemiz v2.1.4 - Bakım Raporu</h1>
+    <h1>🚀 Optemiz v2.1.5 - Bakım Raporu</h1>
     <p class="subtitle">Çalıştırma ID: $RunID | Tarih: $(Get-Date -Format "dd MMMM yyyy HH:mm:ss")</p>
     <table>
         <tr>
@@ -340,5 +340,5 @@ $( if ($global:OperationCount -gt 0) { [math]::Round(($global:SuccessCount / $gl
 }
 
 # ====================== BAŞLANGIÇ LOG ======================
-Write-Log "Optemiz v2.1.4 başarıyla başlatıldı" "SUCCESS" "System" "Admin: $(Test-AdminRights)"
+Write-Log "Optemiz v2.1.5 başarıyla başlatıldı" "SUCCESS" "System" "Admin: $(Test-AdminRights)"
 Write-Log "═════════════════════════════════════════" "INFO" "System" ""
