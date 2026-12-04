@@ -1,7 +1,6 @@
 # =============================================
 # Utils.ps1 - Optemiz v2.1.5
 # Admin kontrol, error handling, merkezi menü
-# RAM/CPU ölçüm düzeltmeleri
 # =============================================
 
 $LogFolder = "$PSScriptRoot\..\Logs"
@@ -10,14 +9,16 @@ $BackupRoot = "$PSScriptRoot\..\Backups"
 if (-not (Test-Path $LogFolder)) { New-Item -Path $LogFolder -ItemType Directory -Force | Out-Null }
 if (-not (Test-Path $BackupRoot)) { New-Item -Path $BackupRoot -ItemType Directory -Force | Out-Null }
 
-$LogPath     = "$LogFolder\optimization.log"
+$LogPath = "$LogFolder\optimization.log"
 $HtmlLogPath = "$LogFolder\optimization.html"
-$RunID       = Get-Date -Format "yyyyMMdd_HHmmss"
+$RunID = Get-Date -Format "yyyyMMdd_HHmmss"
 
 # ====================== ADMIN KONTROL ======================
 function Test-AdminRights {
     try {
-        $isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")
+        $isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+            [Security.Principal.WindowsBuiltInRole] "Administrator"
+        )
         return $isAdmin
     } catch {
         return $false
@@ -39,7 +40,7 @@ $HtmlHeader = @"
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Optemiz v2.1.5 - Bakım Raporu</title>
+    <title>Optemiz v$ScriptVersion - Bakım Raporu</title>
     <style>
         body { font-family: 'Segoe UI', Consolas, monospace; background: #0f1620; color: #e0f0ff; margin: 20px; }
         h1 { color: #00ffaa; text-align: center; }
@@ -60,7 +61,7 @@ $HtmlHeader = @"
     </style>
 </head>
 <body>
-    <h1>🚀 Optemiz v2.1.5 - Bakım Raporu</h1>
+    <h1>🚀 Optemiz v$ScriptVersion - Bakım Raporu</h1>
     <p class="subtitle">Çalıştırma ID: $RunID | Tarih: $(Get-Date -Format "dd MMMM yyyy HH:mm:ss")</p>
     <table>
         <tr>
@@ -76,8 +77,8 @@ $HtmlHeader | Out-File -FilePath $HtmlLogPath -Encoding UTF8 -Force
 # ====================== GELIŞTIRILMIŞ LOGGING ======================
 function Write-Log {
     param(
-        [string]$Message, 
-        [string]$Level = "INFO", 
+        [string]$Message,
+        [string]$Level = "INFO",
         [string]$Module = "Optemiz",
         [string]$AdditionalInfo = ""
     )
@@ -86,7 +87,7 @@ function Write-Log {
         $Time = Get-Date -Format "HH:mm:ss"
         $LogEntry = "[$Time] [$Level] [$Module] $Message"
         if ($AdditionalInfo) { $LogEntry += " | $AdditionalInfo" }
-        
+
         Add-Content -Path $LogPath -Value $LogEntry -Encoding UTF8 -Force
 
         $Class = switch ($Level) {
@@ -110,14 +111,34 @@ function Write-Log {
     }
 }
 
+# ====================== NATIVE COMMANDS ======================
+function Invoke-NativeCommand {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath,
+
+        [string[]]$Arguments = @()
+    )
+
+    $output = & $FilePath @Arguments 2>&1
+    $exitCode = $LASTEXITCODE
+
+    if ($exitCode -ne 0) {
+        $details = ($output | Out-String).Trim()
+        throw "$FilePath başarısız oldu. Çıkış kodu: $exitCode. $details"
+    }
+
+    return $output
+}
+
 # ====================== REGISTRY BACKUP ======================
 function Backup-Registry {
     param([string]$ModuleName = "General")
-    
+
     try {
         $Date = Get-Date -Format "yyyyMMdd_HHmm"
         $Path = "$BackupRoot\Registry_${ModuleName}_$Date.reg"
-        
+
         if (Test-Path $BackupRoot) {
             reg export HKCU "$Path" /y 2>&1 | Out-Null
             if (Test-Path $Path) {
@@ -137,7 +158,7 @@ function Backup-Registry {
 # ====================== INTERNET BAĞLANTISI KONTROLÜ ======================
 function Test-InternetConnection {
     try {
-        $null = Test-Connection -ComputerName 8.8.8.8 -Count 1 -ErrorAction Stop -TimeoutSeconds 3
+        Invoke-WebRequest -Uri "https://api.github.com" -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop | Out-Null
         return $true
     } catch {
         return $false
@@ -151,24 +172,24 @@ function Show-ModuleMenu {
         [hashtable]$Options,
         [scriptblock]$ActionBlock
     )
-    
+
     do {
         Clear-Host
         Write-Host "`n╔════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
         Write-Host "║  $Title" -ForegroundColor Cyan
         Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
         Write-Host ""
-        
+
         $Options.GetEnumerator() | Sort-Object { [int]$_.Key } | ForEach-Object {
             Write-Host "   $($_.Key). $($_.Value)" -ForegroundColor Yellow
         }
-        
+
         Write-Host "   0. Ana Menüye Dön" -ForegroundColor Red
         Write-Host "`n" -ForegroundColor Cyan
         $choice = Read-Host "   Seçiminiz"
-        
+
         if ($choice -eq "0") { break }
-        
+
         if ($Options.ContainsKey($choice)) {
             try {
                 & $ActionBlock $choice
@@ -179,9 +200,9 @@ function Show-ModuleMenu {
         } else {
             Write-Host "`n❌ Geçersiz seçim! Lütfen 0-$($Options.Count) arasında seçim yapın." -ForegroundColor Red
         }
-        
-        if ($choice -ne "0") { 
-            Read-Host "`nDevam etmek için Enter tuşuna basın..." 
+
+        if ($choice -ne "0") {
+            Read-Host "`nDevam etmek için Enter tuşuna basın..."
         }
     } while ($true)
     Clear-Host
@@ -194,27 +215,27 @@ function Remove-FileSafely {
         [string]$Description = "",
         [bool]$Force = $false
     )
-    
+
     if (-not (Test-Path $Path)) {
         return @{ Success = $false; Message = "Dosya/klasör bulunamadı: $Path"; Removed = 0 }
     }
-    
+
     try {
         $items = Get-ChildItem -Path $Path -Recurse -Force -ErrorAction SilentlyContinue
         $itemCount = @($items).Count
-        
+
         if ($itemCount -gt 0 -and -not $Force) {
             Write-Host "`n⚠️  UYARI: $itemCount dosya/klasör silinecek." -ForegroundColor Yellow
             if ($Description) { Write-Host "   ($Description)" -ForegroundColor Yellow }
             Write-Host "   Bu işlem geri döndürülemez!" -ForegroundColor Red
             $confirm = Read-Host "   Emin misiniz? (E/H)"
-            
+
             if ($confirm -notmatch '^[Ee]$') {
                 Write-Log "Silme işlemi kullanıcı tarafından iptal edildi" "WARNING"
                 return @{ Success = $false; Message = "İşlem iptal edildi"; Removed = 0 }
             }
         }
-        
+
         Remove-Item -Path $Path -Recurse -Force -ErrorAction Stop
         Write-Log "Dosyalar silindi: $itemCount item" "SUCCESS" "" "$Path"
         return @{ Success = $true; Message = "$itemCount dosya silindi"; Removed = $itemCount }
@@ -232,13 +253,13 @@ function Set-RegistrySafely {
         [object]$Value,
         [string]$Type = "DWord"
     )
-    
+
     try {
         if (-not (Test-Path $Path)) {
             New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
             Write-Log "Registry yolu oluşturuldu: $Path" "INFO" "" ""
         }
-        
+
         Set-ItemProperty -Path $Path -Name $Name -Value $Value -Type $Type -Force -ErrorAction Stop
         Write-Log "Registry yazıldı: $Name=$Value" "SUCCESS" "" $Path
         return $true
@@ -248,29 +269,34 @@ function Set-RegistrySafely {
     }
 }
 
-# ====================== SISTEM SNAPSHOT (BAŞLANGIÇ VE SONUŞ) ======================
+# ====================== SISTEM SNAPSHOT (BAŞLANGIÇ VE SONUÇ) ======================
 $global:StartSnapshot = $null
 $global:OperationCount = 0
 $global:SuccessCount = 0
 $global:ErrorCount = 0
+$global:TaskFailed = $false
 
 function Get-SystemSnapshot {
     <#
     .SYNOPSIS
-    Sistemin şu anki durumunu alır (RAM, Disk)
-    FreePhysicalMemory / TotalVisibleMemorySize → KB cinsindendir.
+    Sistemin şu anki durumunu alır (RAM, Disk).
+    FreePhysicalMemory / TotalVisibleMemorySize KB cinsindendir.
     #>
     try {
         $osInfo = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
-        $drive  = Get-PSDrive C -ErrorAction SilentlyContinue
+        $drive = Get-PSDrive C -ErrorAction SilentlyContinue
 
-        # KB → GB dönüşümü (/ 1MB doğru çalışır)
+        # KB → GB dönüşümü
         $totalRamGB = [math]::Round($osInfo.TotalVisibleMemorySize / 1MB, 2)
-        $freeRamGB  = [math]::Round($osInfo.FreePhysicalMemory / 1MB, 2)
-        $usedRamGB  = [math]::Round($totalRamGB - $freeRamGB, 2)
-        $usedPct    = if ($totalRamGB -gt 0) { [math]::Round(($usedRamGB / $totalRamGB) * 100, 1) } else { 0 }
+        $freeRamGB = [math]::Round($osInfo.FreePhysicalMemory / 1MB, 2)
+        $usedRamGB = [math]::Round($totalRamGB - $freeRamGB, 2)
+        $usedPct = if ($totalRamGB -gt 0) {
+            [math]::Round(($usedRamGB / $totalRamGB) * 100, 1)
+        } else { 0 }
 
-        $freeDiskGB = if ($drive) { [math]::Round($drive.Free / 1GB, 2) } else { 0 }
+        $freeDiskGB = if ($drive) {
+            [math]::Round($drive.Free / 1GB, 2)
+        } else { 0 }
 
         return @{
             TotalRAM_GB      = $totalRamGB
@@ -283,8 +309,12 @@ function Get-SystemSnapshot {
     } catch {
         Write-Log "Sistem snapshot hatası: $($_.Exception.Message)" "ERROR" "SystemMonitor"
         return @{
-            TotalRAM_GB = 0; FreeRAM_GB = 0; UsedRAM_GB = 0; UsedRAM_Percent = 0
-            FreeDiskSpace_GB = 0; Timestamp = Get-Date
+            TotalRAM_GB = 0
+            FreeRAM_GB = 0
+            UsedRAM_GB = 0
+            UsedRAM_Percent = 0
+            FreeDiskSpace_GB = 0
+            Timestamp = Get-Date
         }
     }
 }
@@ -304,7 +334,7 @@ function Close-HtmlReport {
     try {
         $HtmlFooter = @"
     </table>
-    
+
     <h2>📊 İşlem Özeti</h2>
     <div class="summary-box">
         <p>
@@ -316,10 +346,10 @@ $( if ($global:OperationCount -gt 0) { [math]::Round(($global:SuccessCount / $gl
 </span>
         </p>
     </div>
-    
+
     <div class="footer">
         <p>
-            🚀 <strong>Optemiz v2.1.5</strong> | Sistem Bakım ve Optimizasyon Aracı<br>
+            🚀 <strong>Optemiz v$ScriptVersion</strong> | Sistem Bakım ve Optimizasyon Aracı<br>
             Geliştirici: Grok & Oğuz | <a href="https://github.com/ompekacar/Optemiz" style="color: #00ddff;">GitHub Repository</a><br>
             Rapor Tarihi: $(Get-Date -Format "dd MMMM yyyy HH:mm:ss")<br>
             <br>
@@ -327,11 +357,11 @@ $( if ($global:OperationCount -gt 0) { [math]::Round(($global:SuccessCount / $gl
             ⚠️ Tüm işlemler yönetici (Administrator) yetkisiyle yapılmıştır.
         </p>
     </div>
-    
+
 </body>
 </html>
 "@
-        
+
         $HtmlFooter | Add-Content -Path $HtmlLogPath -Encoding UTF8 -Force
         Write-Log "HTML rapor kapatıldı ve tamamlandı" "SUCCESS" "HtmlReport"
     } catch {
@@ -340,6 +370,5 @@ $( if ($global:OperationCount -gt 0) { [math]::Round(($global:SuccessCount / $gl
 }
 
 # ====================== BAŞLANGIÇ LOG ======================
-Write-Log "Optemiz v2.1.5 başarıyla başlatıldı" "SUCCESS" "System" "Admin: $(Test-AdminRights)"
+Write-Log "Optemiz v$ScriptVersion başarıyla başlatıldı" "SUCCESS" "System" "Admin: $(Test-AdminRights)"
 Write-Log "═════════════════════════════════════════" "INFO" "System" ""
-
