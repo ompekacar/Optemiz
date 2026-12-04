@@ -38,7 +38,7 @@ Write-Host ""
 # ====================== FONKSİYONLAR ======================
 function Import-OptemizModule {
     param([string]$ModuleName)
-    
+
     $FullPath = "$ModulePath\$ModuleName.ps1"
     if (Test-Path $FullPath) {
         try {
@@ -61,12 +61,12 @@ function Import-OptemizModule {
 # ====================== SHOW FINAL REPORT ======================
 function Show-FinalReport {
     param([double]$Duration = 0)
-    
+
     try {
         Start-Sleep -Seconds 2
         $End = Get-SystemSnapshot
-        
-        # ===== CPU ölçümü (daha güvenilir) =====
+
+        # ===== CPU ölçümü =====
         $cpuUsage = "Ölçülemedi"
         try {
             $samples = @()
@@ -84,8 +84,8 @@ function Show-FinalReport {
 
         if ($cpuUsage -eq "Ölçülemedi") {
             try {
-                $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | 
-                       Measure-Object -Property LoadPercentage -Average
+                $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop |
+                    Measure-Object -Property LoadPercentage -Average
                 if ($null -ne $cpu.Average) {
                     $cpuUsage = [math]::Round($cpu.Average, 1)
                 }
@@ -97,27 +97,26 @@ function Show-FinalReport {
         Write-Host "║               🚀 OPTEMIZ BAKIM RAPORU v$ScriptVersion             ║" -ForegroundColor Green
         Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Green
         Write-Host ""
-        
         Write-Host "📅 Tarih           : $(Get-Date -Format 'dd MMMM yyyy - HH:mm')" -ForegroundColor Cyan
         Write-Host "⏱️  Süre            : $Duration dakika" -ForegroundColor Cyan
         Write-Host ""
-        
+
         if ($global:StartSnapshot -and $global:StartSnapshot.TotalRAM_GB -gt 0) {
             Write-Host "═══════════════════ ÖNCESİ - SONRASI KARŞILAŞTIRMASI ═════════════════════" -ForegroundColor Yellow
             Write-Host ""
-            
+
             $ramFreeBefore = $global:StartSnapshot.FreeRAM_GB
             $ramFreeAfter  = $End.FreeRAM_GB
             $ramUsedBefore = $global:StartSnapshot.UsedRAM_Percent
             $ramUsedAfter  = $End.UsedRAM_Percent
             $ramFreeDiff   = [math]::Round($ramFreeAfter - $ramFreeBefore, 2)
-            
+
             Write-Host "🧠 MEMORY (RAM)  |  Toplam: $($End.TotalRAM_GB) GB" -ForegroundColor White
             Write-Host "   Boş RAM  Öncesi : $ramFreeBefore GB" -ForegroundColor Yellow
             Write-Host "   Boş RAM  Sonrası: $ramFreeAfter GB" -ForegroundColor Cyan
             Write-Host "   Kullanım Öncesi : %$ramUsedBefore" -ForegroundColor Yellow
             Write-Host "   Kullanım Sonrası: %$ramUsedAfter" -ForegroundColor Cyan
-            
+
             if ($ramFreeDiff -gt 0.05) {
                 Write-Host "   Boş RAM Kazancı : +$ramFreeDiff GB ✨" -ForegroundColor Green
             } elseif ($ramFreeDiff -lt -0.05) {
@@ -126,18 +125,20 @@ function Show-FinalReport {
             } else {
                 Write-Host "   Boş RAM         : Neredeyse aynı" -ForegroundColor Gray
             }
-            
+
             Write-Host ""
-            
+
             $diskBefore = $global:StartSnapshot.FreeDiskSpace_GB
             $diskAfter  = $End.FreeDiskSpace_GB
             $diskGain   = [math]::Round($diskAfter - $diskBefore, 2)
-            $diskGainPct = if ($diskBefore -gt 0) { [math]::Round(($diskGain / $diskBefore) * 100, 1) } else { 0 }
-            
+            $diskGainPct = if ($diskBefore -gt 0) {
+                [math]::Round(($diskGain / $diskBefore) * 100, 1)
+            } else { 0 }
+
             Write-Host "💾 DISK (C:):" -ForegroundColor White
             Write-Host "   Öncesi     : $diskBefore GB boş" -ForegroundColor Yellow
             Write-Host "   Sonrası    : $diskAfter GB boş" -ForegroundColor Cyan
-            
+
             if ($diskGain -gt 0.01) {
                 Write-Host "   Kazanç     : +$diskGain GB ($diskGainPct%) ✨" -ForegroundColor Green
             } elseif ($diskGain -lt -0.01) {
@@ -145,7 +146,6 @@ function Show-FinalReport {
             } else {
                 Write-Host "   Değişim    : Değişmedi" -ForegroundColor Gray
             }
-            
         } else {
             Write-Host "═══════════════════════════════════ SİSTEM DURUMU ════════════════════════════════════" -ForegroundColor Yellow
             Write-Host ""
@@ -157,7 +157,7 @@ function Show-FinalReport {
             Write-Host "💾 DISK (C:):" -ForegroundColor White
             Write-Host "   Boş alan   : $($End.FreeDiskSpace_GB) GB" -ForegroundColor Green
         }
-        
+
         Write-Host ""
         if ($cpuUsage -is [double] -or "$cpuUsage" -match '^\d') {
             Write-Host "⚙️  CPU KULLANIMI   : $cpuUsage %" -ForegroundColor Green
@@ -166,20 +166,18 @@ function Show-FinalReport {
         }
         Write-Host ""
         Write-Host "════════════════════════════════════════════════════════════════════════════════════════" -ForegroundColor Yellow
-        
+
         $logFile = "$ScriptRoot\Logs\optimization.html"
         if (Test-Path $logFile) {
             Write-Host ""
             Write-Host "📊 Detaylı rapor kaydedildi: $logFile" -ForegroundColor Cyan
             Write-Host "   (Tarayıcıda görüntülemek için Ana Menüden 13'ü seçin)" -ForegroundColor Gray
         }
-        
+
         Write-Host ""
         Write-Host "✅ Bakım tamamlandı!" -ForegroundColor Green
         Write-Host "   💡 Yeniden başlatmanız önerilir." -ForegroundColor Yellow
-        
         Write-Log "Final rapor gösterildi" "SUCCESS" "Optemiz"
-        
     } catch {
         Write-Log "Final rapor hatası: $($_.Exception.Message)" "ERROR" "Optemiz"
     }
@@ -197,9 +195,8 @@ function Start-UltraAutoMaintenance {
     Write-Host "✓ Modüller yüklü   : Tamam" -ForegroundColor Green
     Write-Host "⏳ Sistem monit.    : Başlıyor..." -ForegroundColor Yellow
     Write-Host ""
-    
+
     Start-SystemMonitoring
-    
     Write-Host "📊 Sistem durumu kaydedildi. Bakım başlıyor..." -ForegroundColor Cyan
     Start-Sleep -Seconds 2
 
@@ -209,94 +206,122 @@ function Start-UltraAutoMaintenance {
         @{Name="SystemScan"; Display="🛠️  Sistem Taraması"; Action={
             try {
                 Write-Log "SFC taraması başlatılıyor..." "INFO" "UltraAuto"
-                sfc /scannow 2>&1 | Out-Null
-                
+                $null = Invoke-NativeCommand -FilePath "sfc.exe" -Arguments @("/scannow")
+
                 Write-Log "DISM Kontrolü yapılıyor..." "INFO" "UltraAuto"
-                $dismHealth = DISM /Online /Cleanup-Image /CheckHealth 2>&1
-                
+                $dismHealth = Invoke-NativeCommand -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/CheckHealth")
+
                 if ($dismHealth -match "No component store corruption detected") {
                     Write-Log "DISM: Sorun yok - Onarım atlanıyor" "SUCCESS" "UltraAuto"
                 } else {
                     Write-Log "DISM Onarımı başlatılıyor..." "INFO" "UltraAuto"
-                    DISM /Online /Cleanup-Image /RestoreHealth 2>&1 | Out-Null
+                    $null = Invoke-NativeCommand -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/RestoreHealth")
                     Write-Log "DISM Onarımı tamamlandı" "SUCCESS" "UltraAuto"
                 }
             } catch {
+                $global:TaskFailed = $true
                 Write-Log "Sistem Taraması hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
             }
         }}
-        
-        @{Name="Cleanup"; Display="🧹 Temizlik ve Optimizasyon"; Action={ 
-            try {
-                Write-Log "Geçici dosyalar temizleniyor..." "INFO" "UltraAuto"
-                @("$env:TEMP\*", "C:\Windows\Temp\*", "C:\Windows\Prefetch\*") | ForEach-Object {
-                    if (Test-Path $_) {
-                        Remove-Item $_ -Recurse -Force -EA SilentlyContinue
-                    }
-                }
-                cleanmgr.exe /sagerun:1 2>&1 | Out-Null
-                Write-Log "Temizlik tamamlandı" "SUCCESS" "UltraAuto"
-            } catch {
-                Write-Log "Temizlik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
+
+        @{Name="Cleanup"; Display="🧹 Temizlik ve Optimizasyon"; Action={
+    try {
+        Write-Log "Geçici dosyalar temizleniyor..." "INFO" "UltraAuto"
+
+        $tempFolders = @(
+            $env:TEMP,
+            "C:\Windows\Temp",
+            "C:\Windows\Prefetch"
+        )
+
+        $skippedCount = 0
+
+        foreach ($folder in $tempFolders) {
+            if (-not (Test-Path -LiteralPath $folder)) {
+                continue
             }
-        }}
-        
-        @{Name="PerformanceTweaks"; Display="⚡ Performans Optimizasyonu"; Action={ 
+
+            $items = Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue
+
+            foreach ($item in $items) {
+                try {
+                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                } catch {
+                    $skippedCount++
+                    Write-Log "Kullanımda veya silinemedi; atlandı: $($item.FullName)" "WARNING" "UltraAuto"
+                }
+            }
+        }
+
+        $null = Invoke-NativeCommand -FilePath "cleanmgr.exe" -Arguments @("/sagerun:1")
+        Write-Log "Temizlik tamamlandı. Atlanan öğe sayısı: $skippedCount" "SUCCESS" "UltraAuto"
+    } catch {
+        $global:TaskFailed = $true
+        Write-Log "Temizlik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
+    }
+}}
+
+        @{Name="PerformanceTweaks"; Display="⚡ Performans Optimizasyonu"; Action={
             try {
                 Write-Log "Yüksek performans planı aktif ediliyor..." "INFO" "UltraAuto"
-                powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
+                $null = Invoke-NativeCommand -FilePath "powercfg.exe" -Arguments @("/setactive", "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c")
                 Write-Log "Performans optimizasyonu tamamlandı" "SUCCESS" "UltraAuto"
             } catch {
+                $global:TaskFailed = $true
                 Write-Log "Performans hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
             }
         }}
-        
-        @{Name="Privacy"; Display="🔒 Gizlilik Ayarları"; Action={ 
+
+        @{Name="Privacy"; Display="🔒 Gizlilik Ayarları"; Action={
             try {
                 Write-Log "Telemetri kapatılıyor..." "INFO" "UltraAuto"
                 $path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection"
                 if (-not (Test-Path $path)) {
-                    New-Item -Path $path -Force | Out-Null
+                    New-Item -Path $path -Force -ErrorAction Stop | Out-Null
                 }
-                Set-ItemProperty -Path $path -Name "AllowTelemetry" -Value 0 -Type DWord -Force -EA SilentlyContinue
+                Set-ItemProperty -Path $path -Name "AllowTelemetry" -Value 0 -Type DWord -Force -ErrorAction Stop
                 Write-Log "Gizlilik ayarları uygulandı" "SUCCESS" "UltraAuto"
             } catch {
+                $global:TaskFailed = $true
                 Write-Log "Gizlilik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
             }
         }}
-        
-        @{Name="NetworkOptimization"; Display="🌐 Ağ Optimizasyonu"; Action={ 
+
+        @{Name="NetworkOptimization"; Display="🌐 Ağ Optimizasyonu"; Action={
             try {
                 Write-Log "DNS ve IP yenileniyor..." "INFO" "UltraAuto"
-                ipconfig /flushdns 2>&1 | Out-Null
-                ipconfig /release 2>&1 | Out-Null
-                ipconfig /renew 2>&1 | Out-Null
+                $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/flushdns")
+                $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/release")
+                $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/renew")
                 Write-Log "Ağ optimizasyonu tamamlandı" "SUCCESS" "UltraAuto"
             } catch {
+                $global:TaskFailed = $true
                 Write-Log "Ağ hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
             }
         }}
-        
-        @{Name="GamingOptimization"; Display="🎮 Oyun Optimizasyonu"; Action={ 
+
+        @{Name="GamingOptimization"; Display="🎮 Oyun Optimizasyonu"; Action={
             try {
                 Write-Log "Game Mode ve arka plan ayarları yapılıyor..." "INFO" "UltraAuto"
                 $gamePath = "HKCU:\Software\Microsoft\GameBar"
                 if (-not (Test-Path $gamePath)) {
-                    New-Item -Path $gamePath -Force | Out-Null
+                    New-Item -Path $gamePath -Force -ErrorAction Stop | Out-Null
                 }
-                Set-ItemProperty -Path $gamePath -Name "AllowAutoGameMode" -Value 1 -Type DWord -Force -EA SilentlyContinue
+                Set-ItemProperty -Path $gamePath -Name "AllowAutoGameMode" -Value 1 -Type DWord -Force -ErrorAction Stop
                 Write-Log "Oyun optimizasyonu tamamlandı" "SUCCESS" "UltraAuto"
             } catch {
+                $global:TaskFailed = $true
                 Write-Log "Oyun optimizasyonu hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
             }
         }}
-        
-        @{Name="DriverFix"; Display="🔧 Driver Taraması"; Action={ 
+
+        @{Name="DriverFix"; Display="🔧 Driver Taraması"; Action={
             try {
                 Write-Log "PnP cihazları taranıyor..." "INFO" "UltraAuto"
-                pnputil /scan-devices 2>&1 | Out-Null
+                $null = Invoke-NativeCommand -FilePath "pnputil.exe" -Arguments @("/scan-devices")
                 Write-Log "Driver taraması tamamlandı" "SUCCESS" "UltraAuto"
             } catch {
+                $global:TaskFailed = $true
                 Write-Log "Driver tarama hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
             }
         }}
@@ -305,29 +330,34 @@ function Start-UltraAutoMaintenance {
     Write-Host ""
     for ($i = 0; $i -lt $AutoTasks.Count; $i++) {
         $task = $AutoTasks[$i]
-        $percent = [math]::Round((($i+1) / $AutoTasks.Count) * 100)
-        
-        Write-Progress -Activity "🔥 ULTRA OTOMATİK BAKIM" -Status $task.Display -PercentComplete $percent -CurrentOperation "[$($i+1)/$($AutoTasks.Count)]"
+        $percent = [math]::Round((($i + 1) / $AutoTasks.Count) * 100)
 
+        Write-Progress -Activity "🔥 ULTRA OTOMATİK BAKIM" -Status $task.Display -PercentComplete $percent -CurrentOperation "[$($i + 1)/$($AutoTasks.Count)]"
+
+        $global:TaskFailed = $false
         try {
             & $task.Action
-            $global:SuccessCount++
+            if ($global:TaskFailed) {
+                $global:ErrorCount++
+            } else {
+                $global:SuccessCount++
+            }
         } catch {
-            Write-Log "$($task.Display) hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
+            $global:TaskFailed = $true
             $global:ErrorCount++
+            Write-Log "$($task.Display) hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
         }
-        
+
         $global:OperationCount++
     }
 
     Write-Progress -Activity "🔥 ULTRA OTOMATİK BAKIM" -Completed
 
     $Duration = [math]::Round(((Get-Date) - $TotalStart).TotalMinutes, 1)
-    
+
     Write-Host ""
     Write-Log "Ultra Otomatik Bakım tamamlandı - Süre: $Duration dakika" "SUCCESS" "UltraAuto"
     Close-HtmlReport
-    
     Show-FinalReport -Duration $Duration
 }
 
@@ -343,7 +373,7 @@ function Check-Update {
         $LatestRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/ompekacar/Optemiz/releases/latest" -ErrorAction Stop -TimeoutSec 5
         $LatestVersion = $LatestRelease.tag_name
         $CurrentVersion = "v$ScriptVersion"
-        
+
         if ($LatestVersion -ne $CurrentVersion) {
             Write-Host "`n🎉 YENİ SÜRÜM MEVCUT!" -ForegroundColor Green
             Write-Host "   Mevcut : $CurrentVersion" -ForegroundColor Yellow
@@ -372,25 +402,25 @@ function Show-MainMenu {
     Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
     Write-Host ""
 
-    Write-Host "   1.  Sistem Taraması ve Onarım"           -ForegroundColor Cyan
-    Write-Host "   2.  Temizlik ve Optimizasyon"           -ForegroundColor Cyan
-    Write-Host "   3.  Performans Optimizasyonu"           -ForegroundColor Cyan
-    Write-Host "   4.  Gizlilik Ayarları"                   -ForegroundColor Cyan 
-    Write-Host "   5.  Ağ Optimizasyonu"                    -ForegroundColor Cyan
-    Write-Host "   6.  Oyun Optimizasyonu"                  -ForegroundColor Cyan
-    Write-Host "   7.  Driver Kontrol ve Yedekleme"        -ForegroundColor Cyan
-    Write-Host "   8.  RAM Test ve Tanılama"               -ForegroundColor Cyan
-    Write-Host "   9.  Disk Kontrol ve Onarım"             -ForegroundColor Cyan
-    Write-Host "   10. BSOD Analizi"                       -ForegroundColor Cyan
+    Write-Host "   1.  Sistem Taraması ve Onarım" -ForegroundColor Cyan
+    Write-Host "   2.  Temizlik ve Optimizasyon" -ForegroundColor Cyan
+    Write-Host "   3.  Performans Optimizasyonu" -ForegroundColor Cyan
+    Write-Host "   4.  Gizlilik Ayarları" -ForegroundColor Cyan
+    Write-Host "   5.  Ağ Optimizasyonu" -ForegroundColor Cyan
+    Write-Host "   6.  Oyun Optimizasyonu" -ForegroundColor Cyan
+    Write-Host "   7.  Driver Kontrol ve Yedekleme" -ForegroundColor Cyan
+    Write-Host "   8.  RAM Test ve Tanılama" -ForegroundColor Cyan
+    Write-Host "   9.  Disk Kontrol ve Onarım" -ForegroundColor Cyan
+    Write-Host "   10. BSOD Analizi" -ForegroundColor Cyan
     Write-Host ""
     Write-Host "   11. TÜMÜNÜ ÇALIŞTIR (Klasik Tam Bakım)" -ForegroundColor Yellow
     Write-Host "   12. 🔥 ULTRA OTOMATİK BAKIM (Hiç Soru Yok)" -ForegroundColor Magenta
     Write-Host ""
-    Write-Host "   13. 📊 Log'u Tarayıcıda Aç"             -ForegroundColor Green
-    Write-Host "   14. 📋 Son Bakım Raporunu Göster"       -ForegroundColor Green
-    Write-Host "   15. 🔄 Güncelleme Kontrolü"             -ForegroundColor Green
+    Write-Host "   13. 📊 Log'u Tarayıcıda Aç" -ForegroundColor Green
+    Write-Host "   14. 📋 Son Bakım Raporunu Göster" -ForegroundColor Green
+    Write-Host "   15. 🔄 Güncelleme Kontrolü" -ForegroundColor Green
     Write-Host ""
-    Write-Host "   0.  Çıkış"                             -ForegroundColor Red
+    Write-Host "   0.  Çıkış" -ForegroundColor Red
     Write-Host "`n════════════════════════════════════════════════════════════" -ForegroundColor Cyan
     Write-Host "   Seçiminizi yapın (0-15) → " -ForegroundColor Yellow -NoNewline
 }
@@ -399,7 +429,6 @@ function Show-MainMenu {
 do {
     Show-MainMenu
     $choice = Read-Host
-    
     Write-Host ""
 
     switch ($choice) {
@@ -413,27 +442,26 @@ do {
         "8"  { Import-OptemizModule "RAMDiagnostics" }
         "9"  { Import-OptemizModule "DiskRepair" }
         "10" { Import-OptemizModule "BSODAnalyzer" }
-        
-        "11" { 
+
+        "11" {
             Write-Host "🚀 Klasik Tam Bakım Modu Başlatılıyor..." -ForegroundColor Magenta
             Write-Log "Klasik Tam Bakım başlatıldı" "INFO" "Core"
-            
+
             Start-SystemMonitoring
-            $modules = @("SystemScan","Cleanup","PerformanceTweaks","Privacy","NetworkOptimization","GamingOptimization","DriverFix","RAMDiagnostics","DiskRepair")
-            
+            $modules = @("SystemScan", "Cleanup", "PerformanceTweaks", "Privacy", "NetworkOptimization", "GamingOptimization", "DriverFix", "RAMDiagnostics", "DiskRepair")
+
             $startTime = Get-Date
-            foreach ($m in $modules) { 
+            foreach ($m in $modules) {
                 Import-OptemizModule $m
             }
             $duration = [math]::Round(((Get-Date) - $startTime).TotalMinutes, 1)
             Close-HtmlReport
-            
             Show-FinalReport -Duration $duration
         }
-        
+
         "12" { Start-UltraAutoMaintenance }
-        
-        "13" { 
+
+        "13" {
             $HtmlLogPath = "$ScriptRoot\Logs\optimization.html"
             if (Test-Path $HtmlLogPath) {
                 Write-Host "📂 Log dosyası tarayıcıda açılıyor..." -ForegroundColor Cyan
@@ -444,12 +472,11 @@ do {
                 Write-Log "Log dosyası bulunamadı" "WARNING" "Core"
             }
         }
-        
+
         "14" { Show-FinalReport }
-        
         "15" { Check-Update }
-        
-        "0"  { 
+
+        "0" {
             Write-Host ""
             Write-Host "╔════════════════════════════════════════════════════════════╗" -ForegroundColor Yellow
             Write-Host "║                                                            ║" -ForegroundColor Yellow
@@ -462,10 +489,10 @@ do {
             Write-Host ""
             Write-Log "Optemiz kapatıldı" "SUCCESS" "System"
             Write-Log "═════════════════════════════════════════" "INFO" "System" ""
-            exit 
+            exit
         }
-        
-        default { 
+
+        default {
             Write-Host "❌ Geçersiz seçim! Lütfen 0-15 arasında bir sayı girin." -ForegroundColor Red
             Write-Log "Geçersiz menü seçimi: $choice" "WARNING" "Core"
         }
