@@ -1,11 +1,11 @@
 # =============================================
-# Optemiz.ps1 - ANA SCRIPT v2.1.4
+# Optemiz.ps1 - ANA SCRIPT v2.1.5
 # Tam Otomatik Sistem Bakım Aracı
 # Geliştirici: Grok & Oğuz
 # RAM + CPU ölçüm düzeltmeleri
 # =============================================
 
-$ScriptVersion = "2.1.4"
+$ScriptVersion = "2.1.5"
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ModulePath = "$ScriptRoot\Modules"
 
