@@ -26,11 +26,8 @@ do {
         "1" {
             try {
                 $result = Invoke-NativeCommand -AllowNonZero -FilePath "sfc.exe" -Arguments @("/scannow")
-                if ($result.ExitCode -eq 0) {
-                    Write-Log "SFC taraması tamamlandı" "SUCCESS" "SystemScan" $result.Output
-                } else {
-                    Write-Log "SFC taraması sorunla tamamlandı" "WARNING" "SystemScan" "Kod: $($result.ExitCode)"
-                }
+                $outcome = Get-OptemizSfcOutcome -ExitCode $result.ExitCode -Output $result.Output
+                Write-Log $outcome.Message $outcome.Level "SystemScan" $result.Output
             } catch { Write-Log "SFC taraması hatası: $($_.Exception.Message)" "ERROR" "SystemScan" }
         }
         "2" {
@@ -45,15 +42,15 @@ do {
         }
         "3" {
             try {
-                Backup-Registry -ModuleName "SystemRepair" | Out-Null
                 $sfc = Invoke-NativeCommand -AllowNonZero -FilePath "sfc.exe" -Arguments @("/scannow")
-                if ($sfc.ExitCode -ne 0) { Write-Log "SFC kodu: $($sfc.ExitCode)" "WARNING" "SystemScan" }
+                $sfcOutcome = Get-OptemizSfcOutcome -ExitCode $sfc.ExitCode -Output $sfc.Output
+                Write-Log $sfcOutcome.Message $sfcOutcome.Level "SystemScan" $sfc.Output
 
                 $dism = Invoke-NativeCommand -AllowNonZero -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/RestoreHealth")
                 if ($dism.ExitCode -eq 0) {
-                    Write-Log "Tam sistem onarımı tamamlandı" "SUCCESS" "SystemScan"
+                    Write-Log "DISM onarımı başarıyla tamamlandı" "SUCCESS" "SystemScan" $dism.Output
                 } else {
-                    Write-Log "DISM onarımı sorunla tamamlandı" "WARNING" "SystemScan" "Kod: $($dism.ExitCode)"
+                    Write-Log "DISM onarımı başarısız; çıkış kodu: $($dism.ExitCode)" "WARNING" "SystemScan" $dism.Output
                 }
             } catch { Write-Log "Tam sistem onarımı hatası: $($_.Exception.Message)" "ERROR" "SystemScan" }
         }

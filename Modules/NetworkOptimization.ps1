@@ -24,8 +24,8 @@ function Show-NetMenu {
     Write-Host ""
     Write-Host "   1. DNS Önbelleğini Temizle" -ForegroundColor Cyan
     Write-Host "   2. IP Yenile (Release/Renew)" -ForegroundColor Yellow
-    Write-Host "   3. Ağ Adaptörlerini Sıfırla" -ForegroundColor Cyan
-    Write-Host "   4. DNS Sunucularını Google Yap" -ForegroundColor Cyan
+    Write-Host "   3. Ağ Yığınını Sıfırla (Onay Gerekir)" -ForegroundColor Cyan
+    Write-Host "   4. DNS Sunucularını Görüntüle" -ForegroundColor Cyan
     Write-Host "   5. Ağ Durumunu Göster" -ForegroundColor Cyan
     Write-Host "   0. Ana Menüye Dön" -ForegroundColor Red
 }
@@ -36,32 +36,44 @@ do {
 
     switch ($netChoice) {
         "1" {
-            Invoke-NetworkCommand "DNS önbelleği temizleme" { $null = Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/flushdns") } | Out-Null
+            Invoke-NetworkCommand "DNS önbelleği temizleme" { $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/flushdns") } | Out-Null
         }
         "2" {
             Write-Host "⚠️  Bu işlem geçici olarak ağ bağlantısını kesebilir." -ForegroundColor Yellow
             $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
             if ($confirm -match '^[Ee]$') {
-                Invoke-NetworkCommand "IP release" { $null = Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/release") } | Out-Null
-                Invoke-NetworkCommand "IP renew" { $null = Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/renew") } | Out-Null
+                Invoke-NetworkCommand "IP release" { $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/release") } | Out-Null
+                Invoke-NetworkCommand "IP renew" { $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/renew") } | Out-Null
             }
         }
         "3" {
-            Invoke-NetworkCommand "Ağ adaptörleri sıfırlama" {
-                Backup-Registry -ModuleName "Network" | Out-Null
-                $null = Invoke-NativeCommand -AllowNonZero -FilePath "netsh.exe" -Arguments @("winsock", "reset")
-                $null = Invoke-NativeCommand -AllowNonZero -FilePath "netsh.exe" -Arguments @("int", "ip", "reset")
-                Write-Host "Yeniden başlatma önerilir." -ForegroundColor Yellow
-            } | Out-Null
+            Write-Host "⚠️ Ağ yığını sıfırlaması özel TCP/IP ayarlarını etkileyebilir; otomatik geri alma yoktur." -ForegroundColor Yellow
+            $confirm = Read-Host "Ağ ayarlarını sıfırlamak istiyor musunuz? (E/H)"
+            if ($confirm -match '^[Ee]$') {
+                Invoke-NetworkCommand "Ağ yığını sıfırlama" {
+                    $null = Invoke-NativeCommand -FilePath "netsh.exe" -Arguments @("winsock", "reset")
+                    $null = Invoke-NativeCommand -FilePath "netsh.exe" -Arguments @("int", "ip", "reset")
+                    Write-Host "Yeniden başlatma önerilir." -ForegroundColor Yellow
+                } | Out-Null
+            } else {
+                Write-Log "Ağ yığını sıfırlaması kullanıcı tarafından iptal edildi" "INFO" "NetworkOptimization"
+            }
         }
         "4" {
-            Invoke-NetworkCommand "DNS ayarlarını Google olarak değiştirme" {
-                foreach ($adapter in Get-NetAdapter -Physical -ErrorAction Stop | Where-Object Status -eq 'Up') {
-                    $name = $adapter.Name
-                    $null = Invoke-NativeCommand -AllowNonZero -FilePath "netsh.exe" -Arguments @("interface", "ip", "set", "dns", $name, "static", "8.8.8.8")
-                    $null = Invoke-NativeCommand -AllowNonZero -FilePath "netsh.exe" -Arguments @("interface", "ip", "add", "dns", $name, "8.8.4.4", "index=2")
+            try {
+                $dnsServers = Get-DnsClientServerAddress -ErrorAction Stop |
+                    Where-Object { $_.ServerAddresses.Count -gt 0 } |
+                    Select-Object InterfaceAlias, AddressFamily, ServerAddresses
+                if ($dnsServers) {
+                    $dnsServers | Format-Table -AutoSize
+                    Write-Log "DNS sunucuları görüntülendi" "SUCCESS" "NetworkOptimization"
+                } else {
+                    Write-Host "Etkin DNS sunucusu bulunamadı." -ForegroundColor Yellow
+                    Write-Log "DNS sunucusu bulunamadı" "INFO" "NetworkOptimization"
                 }
-            } | Out-Null
+            } catch {
+                Write-Log "DNS sunucuları alınamadı: $($_.Exception.Message)" "WARNING" "NetworkOptimization"
+            }
         }
         "5" {
             try {

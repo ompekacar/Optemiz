@@ -28,9 +28,11 @@ function Start-DriverUpdateCheck {
             New-Item -Path $backupPath -ItemType Directory -Force | Out-Null
             
             Write-Host "📦 Driver yedekleniyor..." -ForegroundColor Yellow
-            pnputil /export-driver * "$backupPath" 2>&1 | Out-Null
+            $backupResult = Invoke-NativeCommand -FilePath "pnputil.exe" -Arguments @("/export-driver", "*", $backupPath)
+            $backupCount = @(Get-ChildItem -LiteralPath $backupPath -Filter "*.inf" -Recurse -File -ErrorAction SilentlyContinue).Count
+            if ($backupCount -eq 0) { throw "Yedek klasöründe INF sürücüsü bulunamadı. $($backupResult.Output)" }
             
-            Write-Log "Driver yedeği alındı (güncelleme öncesi)" "SUCCESS" "DriverFix" $backupPath
+            Write-Log "Driver yedeği alındı (güncelleme öncesi, $backupCount INF dosyası)" "SUCCESS" "DriverFix" $backupPath
             Write-Host "✅ Yedek alındı: $backupPath" -ForegroundColor Green
         } catch {
             Write-Log "Driver yedek alma hatası: $($_.Exception.Message)" "WARNING" "DriverFix"
@@ -62,7 +64,7 @@ function Start-DriverUpdateCheck {
         Write-Log "Windows Update sorgusu hatası: $($_.Exception.Message)" "WARNING" "DriverFix"
         
         try {
-            Get-WmiObject Win32_PnPSignedDriver -ErrorAction Stop | 
+            Get-CimInstance Win32_PnPSignedDriver -ErrorAction Stop |
                 Where-Object {$_.DriverProviderName -notlike "*Microsoft*"} | 
                 Select-Object DeviceName, DriverVersion, DriverProviderName -First 15 | Format-Table -AutoSize
         } catch {
@@ -120,9 +122,9 @@ do {
                 $backupPath = "$DriverBackupRoot\DriverBackup_$date"
                 New-Item -Path $backupPath -ItemType Directory -Force | Out-Null
                 
-                pnputil /export-driver * "$backupPath" 2>&1 | Out-Null
-                
-                $backupCount = (Get-ChildItem "$backupPath\*.inf" -ErrorAction SilentlyContinue).Count
+                $backupResult = Invoke-NativeCommand -FilePath "pnputil.exe" -Arguments @("/export-driver", "*", $backupPath)
+                $backupCount = @(Get-ChildItem -LiteralPath $backupPath -Filter "*.inf" -Recurse -File -ErrorAction SilentlyContinue).Count
+                if ($backupCount -eq 0) { throw "Yedek klasöründe INF sürücüsü bulunamadı. $($backupResult.Output)" }
                 Write-Log "Driver yedekleme tamamlandı ($backupCount driver)" "SUCCESS" "DriverFix" $backupPath
                 Write-Host "✅ Yedekleme tamamlandı: $backupPath" -ForegroundColor Green
                 Write-Host "   ($backupCount driver yedeklendi)" -ForegroundColor Cyan
@@ -140,8 +142,10 @@ do {
             if (Test-Path $restorePath) {
                 Write-Host "`n📥 Driver'lar yükleniyor..." -ForegroundColor Yellow
                 try {
-                    pnputil /add-driver "$restorePath\*.inf" /subdirs /install 2>&1 | Out-Null
-                    Write-Log "Driver yükleme tamamlandı" "SUCCESS" "DriverFix"
+                    $infFiles = Get-ChildItem -LiteralPath $restorePath -Filter "*.inf" -Recurse -File -ErrorAction Stop
+                    if (-not $infFiles) { throw "Seçilen klasörde INF sürücüsü bulunamadı." }
+                    $restoreResult = Invoke-NativeCommand -FilePath "pnputil.exe" -Arguments @("/add-driver", (Join-Path $restorePath "*.inf"), "/subdirs", "/install")
+                    Write-Log "Driver yükleme tamamlandı" "SUCCESS" "DriverFix" $restoreResult.Output
                     Write-Host "✅ Yükleme tamamlandı." -ForegroundColor Green
                     Write-Host "⚠️  Yeniden başlatma önerilir." -ForegroundColor Yellow
                 } catch {
@@ -157,8 +161,8 @@ do {
             Write-Host "`n🔄 PnP cihazları yeniden taranıyor..." -ForegroundColor Yellow
             Write-Log "PnP taraması başlatılıyor" "INFO" "DriverFix"
             try {
-                pnputil /scan-devices 2>&1 | Out-Null
-                Write-Log "PnP taraması tamamlandı" "SUCCESS" "DriverFix"
+                $scanResult = Invoke-NativeCommand -FilePath "pnputil.exe" -Arguments @("/scan-devices")
+                Write-Log "PnP taraması tamamlandı" "SUCCESS" "DriverFix" $scanResult.Output
                 Write-Host "✅ Tarama tamamlandı." -ForegroundColor Green
             } catch {
                 Write-Log "PnP taraması hatası: $($_.Exception.Message)" "WARNING" "DriverFix"

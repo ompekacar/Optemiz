@@ -30,10 +30,7 @@ do {
             Write-Log "Game Mode aktif ediliyor" "INFO" "GamingOptimization"
             try {
                 $gamePath = "HKCU:\Software\Microsoft\GameBar"
-                if (-not (Test-Path $gamePath)) {
-                    New-Item -Path $gamePath -Force | Out-Null
-                }
-                Set-ItemProperty -Path $gamePath -Name "AllowAutoGameMode" -Value 1 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path $gamePath -Name "AllowAutoGameMode" -Value 1
                 
                 Write-Log "Game Mode aktif edildi" "SUCCESS" "GamingOptimization"
                 Write-Host "✅ Game Mode aktif edildi." -ForegroundColor Green
@@ -47,14 +44,11 @@ do {
             Write-Log "Yüksek Performans + Game Mode aktif ediliyor" "INFO" "GamingOptimization"
             try {
                 Write-Host "   → Yüksek Performans planı aktif ediliyor..." -ForegroundColor Yellow
-                powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
+                Set-OptemizPowerPlan -Scheme "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
                 
                 Write-Host "   → Game Mode aktif ediliyor..." -ForegroundColor Yellow
                 $gamePath = "HKCU:\Software\Microsoft\GameBar"
-                if (-not (Test-Path $gamePath)) {
-                    New-Item -Path $gamePath -Force | Out-Null
-                }
-                Set-ItemProperty -Path $gamePath -Name "AllowAutoGameMode" -Value 1 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path $gamePath -Name "AllowAutoGameMode" -Value 1
                 
                 Write-Log "Yüksek Performans + Game Mode aktif edildi" "SUCCESS" "GamingOptimization"
                 Write-Host "✅ Yüksek Performans + Game Mode aktif edildi." -ForegroundColor Green
@@ -68,10 +62,7 @@ do {
             Write-Log "Arka plan uygulamaları kısıtlanıyor" "INFO" "GamingOptimization"
             try {
                 $appPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications"
-                if (-not (Test-Path $appPath)) {
-                    New-Item -Path $appPath -Force | Out-Null
-                }
-                Set-ItemProperty -Path $appPath -Name "GlobalUserDisabled" -Value 1 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path $appPath -Name "GlobalUserDisabled" -Value 1
                 
                 Write-Log "Arka plan uygulamaları kısıtlandı" "SUCCESS" "GamingOptimization"
                 Write-Host "✅ Arka plan uygulamaları kısıtlandı." -ForegroundColor Green
@@ -84,24 +75,16 @@ do {
             Write-Host "`n🚀 FULL GAMING OPTIMIZATION BAŞLIYOR..." -ForegroundColor Magenta
             Write-Log "Full gaming optimization başlatılıyor" "INFO" "GamingOptimization"
             try {
-                Backup-Registry -ModuleName "Gaming" | Out-Null
-                
                 Write-Host "   → Yüksek Performans planı aktif ediliyor..." -ForegroundColor Yellow
-                powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
+                Set-OptemizPowerPlan -Scheme "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
                 
                 Write-Host "   → Game Mode aktif ediliyor..." -ForegroundColor Yellow
                 $gamePath = "HKCU:\Software\Microsoft\GameBar"
-                if (-not (Test-Path $gamePath)) {
-                    New-Item -Path $gamePath -Force | Out-Null
-                }
-                Set-ItemProperty -Path $gamePath -Name "AllowAutoGameMode" -Value 1 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path $gamePath -Name "AllowAutoGameMode" -Value 1
                 
                 Write-Host "   → Arka plan uygulamaları kısıtlanıyor..." -ForegroundColor Yellow
                 $appPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications"
-                if (-not (Test-Path $appPath)) {
-                    New-Item -Path $appPath -Force | Out-Null
-                }
-                Set-ItemProperty -Path $appPath -Name "GlobalUserDisabled" -Value 1 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path $appPath -Name "GlobalUserDisabled" -Value 1
                 
                 Write-Log "Full Gaming Optimization tamamlandı" "SUCCESS" "GamingOptimization"
                 Write-Host "✅ Tam oyun optimizasyonu uygulandı!" -ForegroundColor Green

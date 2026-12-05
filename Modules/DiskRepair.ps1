@@ -12,7 +12,7 @@ function Show-DiskMenu {
     Write-Host ""
 
     Write-Host "   1. Tüm Diskleri ve Durumlarını Göster" -ForegroundColor Cyan
-    Write-Host "   2. C: Sürücüsünü CHKDSK ile Tara" -ForegroundColor Cyan
+    Write-Host "   2. Windows Sistem Sürücüsünü CHKDSK ile Onar" -ForegroundColor Cyan
     Write-Host "   3. Tüm Sürücüleri Tara" -ForegroundColor Cyan
     Write-Host "   4. Disk Temizleme Aracı" -ForegroundColor Cyan
     Write-Host "   5. SFC + DISM Onarımı" -ForegroundColor Cyan
@@ -44,21 +44,28 @@ do {
             }
         }
         "2" {
-            Write-Host "`n⚠️  C: sürücüsü CHKDSK ile taranacak (yeniden başlatma gerekebilir)" -ForegroundColor Yellow
+            $systemDrive = $env:SystemDrive
+            Write-Host "`n⚠️  $systemDrive sürücüsü CHKDSK /f /r ile onarılacak (yeniden başlatma gerekebilir)." -ForegroundColor Yellow
             $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
-            if ($confirm -match '^[Ee]$') { 
-                Write-Log "CHKDSK C: başlatıldı" "WARNING" "DiskRepair"
+            if ($confirm -match '^[Ee]$') {
                 try {
+                    if ($systemDrive -notmatch '^[A-Za-z]:$') { throw "Windows sistem sürücüsü belirlenemedi." }
                     Write-Host "`n🔍 Tarama başlıyor..." -ForegroundColor Yellow
-                    chkdsk C: /f /r 2>&1 | Out-Null
-                    Write-Log "CHKDSK C: tamamlandı" "SUCCESS" "DiskRepair"
-                    Write-Host "✅ Tarama tamamlandı." -ForegroundColor Green
+                    & chkdsk.exe $systemDrive /f /r
+                    $exitCode = $LASTEXITCODE
+                    if ($exitCode -eq 0) {
+                        Write-Log "CHKDSK işlemi tamamlandı; çıkış kodu: 0" "SUCCESS" "DiskRepair"
+                        Write-Host "✅ CHKDSK tamamlandı; ayrıntı konsolda görüntülendi." -ForegroundColor Green
+                    } else {
+                        Write-Log "CHKDSK başarısız; çıkış kodu: $exitCode" "WARNING" "DiskRepair"
+                        Write-Host "⚠️  CHKDSK uyarı veya hatayla tamamlandı." -ForegroundColor Yellow
+                    }
                 } catch {
                     Write-Log "CHKDSK hatası: $($_.Exception.Message)" "ERROR" "DiskRepair"
                     Write-Host "❌ Hata: $($_.Exception.Message)" -ForegroundColor Red
                 }
             } else {
-                Write-Log "CHKDSK iptal edildi" "INFO" "DiskRepair"
+                Write-Log "CHKDSK kullanıcı tarafından iptal edildi" "INFO" "DiskRepair"
                 Write-Host "⏭️  İptal edildi." -ForegroundColor Cyan
             }
         }
@@ -66,17 +73,34 @@ do {
             Write-Host "`n🔄 Tüm sürücüler taranıyor..." -ForegroundColor Yellow
             Write-Log "Tüm disk taraması başlatılıyor" "INFO" "DiskRepair"
             try {
-                $volumes = Get-Volume -ErrorAction Stop | Where-Object DriveLetter
+                $allVolumes = @(Get-Volume -ErrorAction Stop | Where-Object DriveLetter)
+                $volumes = @($allVolumes | Where-Object FileSystem -eq "NTFS")
                 $scanCount = 0
+                $failedScans = New-Object 'System.Collections.Generic.List[string]'
+                foreach ($volume in @($allVolumes | Where-Object { $_.FileSystem -ne "NTFS" })) {
+                    $failedScans.Add("$($volume.DriveLetter): | $($volume.FileSystem) dosya sistemi için NTFS çevrimiçi taraması atlandı")
+                }
                 
                 foreach ($vol in $volumes) {
                     Write-Host "   → Taranıyor: $($vol.DriveLetter):" -ForegroundColor Yellow
-                    chkdsk "$($vol.DriveLetter):" /scan 2>&1 | Out-Null
-                    $scanCount++
+                    $result = Invoke-NativeCommand -AllowNonZero -FilePath "chkdsk.exe" -Arguments @("$($vol.DriveLetter):", "/scan")
+                    if ($result.ExitCode -eq 0) {
+                        $scanCount++
+                    } else {
+                        $failedScans.Add("$($vol.DriveLetter): | Kod: $($result.ExitCode)`n$($result.Output)")
+                    }
                 }
-                
-                Write-Log "Tüm diskler tarandı ($scanCount sürücü)" "SUCCESS" "DiskRepair"
-                Write-Host "✅ Tüm sürücü taraması tamamlandı ($scanCount sürücü)." -ForegroundColor Green
+
+                if ($volumes.Count -eq 0 -and $failedScans.Count -eq 0) {
+                    Write-Log "Taranacak sürücü bulunamadı" "INFO" "DiskRepair"
+                    Write-Host "Taranacak sürücü bulunamadı." -ForegroundColor Yellow
+                } elseif ($failedScans.Count -gt 0) {
+                    Write-Log "Sürücü taramaları kısmen tamamlandı; başarılı: $scanCount, başarısız: $($failedScans.Count)" "WARNING" "DiskRepair" ($failedScans -join [Environment]::NewLine)
+                    Write-Host "⚠️  Bazı sürücüler taranamadı; raporu inceleyin." -ForegroundColor Yellow
+                } else {
+                    Write-Log "Tüm sürücüler tarandı ($scanCount sürücü)" "SUCCESS" "DiskRepair"
+                    Write-Host "✅ Tüm sürücü taraması tamamlandı ($scanCount sürücü)." -ForegroundColor Green
+                }
             } catch {
                 Write-Log "Disk taraması hatası: $($_.Exception.Message)" "ERROR" "DiskRepair"
                 Write-Host "❌ Hata oluştu: $($_.Exception.Message)" -ForegroundColor Red
@@ -86,8 +110,9 @@ do {
             Write-Host "`n🧼 Disk Temizleme aracı açılıyor..." -ForegroundColor Yellow
             Write-Log "Disk Temizleme aracı açılıyor" "INFO" "DiskRepair"
             try {
-                cleanmgr.exe 2>&1 | Out-Null
-                Write-Log "Disk Temizleme aracı çalıştırıldı" "SUCCESS" "DiskRepair"
+                $cleanMgr = Get-Command cleanmgr.exe -ErrorAction Stop
+                Start-Process -FilePath $cleanMgr.Source -ErrorAction Stop
+                Write-Log "Disk Temizleme aracı açıldı; temizlenecek öğeleri Windows'ta seçin" "INFO" "DiskRepair"
             } catch {
                 Write-Log "Disk Temizleme hatası: $($_.Exception.Message)" "WARNING" "DiskRepair"
                 Write-Host "⚠️  Disk Temizleme aracı açılamadı." -ForegroundColor Yellow
@@ -98,14 +123,23 @@ do {
             Write-Log "SFC + DISM onarımı başlatılıyor" "INFO" "DiskRepair"
             try {
                 Write-Host "   → SFC taraması başlıyor..." -ForegroundColor Yellow
-                sfc /scannow 2>&1 | Out-Null
-                Write-Log "SFC taraması tamamlandı" "SUCCESS" "DiskRepair"
+                $sfc = Invoke-NativeCommand -AllowNonZero -FilePath "sfc.exe" -Arguments @("/scannow")
+                $sfcOutcome = Get-OptemizSfcOutcome -ExitCode $sfc.ExitCode -Output $sfc.Output
+                Write-Log $sfcOutcome.Message $sfcOutcome.Level "DiskRepair" $sfc.Output
                 
                 Write-Host "   → DISM onarımı başlıyor..." -ForegroundColor Yellow
-                DISM /Online /Cleanup-Image /RestoreHealth 2>&1 | Out-Null
-                Write-Log "DISM onarımı tamamlandı" "SUCCESS" "DiskRepair"
+                $dism = Invoke-NativeCommand -AllowNonZero -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/RestoreHealth")
+                if ($dism.ExitCode -eq 0) {
+                    Write-Log "DISM onarımı başarıyla tamamlandı" "SUCCESS" "DiskRepair" $dism.Output
+                } else {
+                    Write-Log "DISM onarımı başarısız; çıkış kodu: $($dism.ExitCode)" "WARNING" "DiskRepair" $dism.Output
+                }
                 
-                Write-Host "✅ SFC + DISM onarımı tamamlandı." -ForegroundColor Green
+                if ($sfc.ExitCode -eq 0 -and $dism.ExitCode -eq 0 -and $sfcOutcome.Level -eq "SUCCESS") {
+                    Write-Host "✅ SFC + DISM tamamlandı; SFC sonucunu raporda inceleyin." -ForegroundColor Green
+                } else {
+                    Write-Host "⚠️  SFC veya DISM uyarı/hata verdi; raporu inceleyin." -ForegroundColor Yellow
+                }
             } catch {
                 Write-Log "SFC + DISM onarımı hatası: $($_.Exception.Message)" "ERROR" "DiskRepair"
                 Write-Host "❌ Hata oluştu: $($_.Exception.Message)" -ForegroundColor Red

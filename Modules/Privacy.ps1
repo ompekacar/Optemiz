@@ -29,20 +29,7 @@ do {
             Write-Host "`n🔒 Temel Telemetri kapatılıyor..." -ForegroundColor Yellow
             Write-Log "Temel telemetri kapatılıyor" "INFO" "Privacy"
             try {
-                Backup-Registry -ModuleName "Privacy_Telemetry" | Out-Null
-                
-                $Paths = @(
-                    "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection",
-                    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection"
-                )
-                
-                foreach ($path in $Paths) {
-                    if (-not (Test-Path $path)) {
-                        New-Item -Path $path -Force | Out-Null
-                    }
-                }
-                
-                Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection" -Name "AllowTelemetry" -Value 0 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection" -Name "AllowTelemetry" -Value 0
                 Write-Log "Temel telemetri kapatıldı" "SUCCESS" "Privacy"
                 Write-Host "✅ Temel telemetri ve reklam takibi kapatıldı." -ForegroundColor Green
             } catch {
@@ -54,15 +41,9 @@ do {
             Write-Host "`n🔇 Cortana ve Bing kapatılıyor..." -ForegroundColor Yellow
             Write-Log "Cortana ve Bing kapatılıyor" "INFO" "Privacy"
             try {
-                Backup-Registry -ModuleName "Privacy_Cortana" | Out-Null
-                
                 $SearchPath = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search"
-                if (-not (Test-Path $SearchPath)) {
-                    New-Item -Path $SearchPath -Force | Out-Null
-                }
-                
-                Set-ItemProperty -Path $SearchPath -Name "BingSearchEnabled" -Value 0 -Type DWord -Force -EA SilentlyContinue
-                Set-ItemProperty -Path $SearchPath -Name "CortanaEnabled" -Value 0 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path $SearchPath -Name "BingSearchEnabled" -Value 0
+                Set-OptemizRegistryDword -Path $SearchPath -Name "CortanaEnabled" -Value 0
                 
                 Write-Log "Cortana ve Bing kapatıldı" "SUCCESS" "Privacy"
                 Write-Host "✅ Cortana ve web araması kapatıldı." -ForegroundColor Green
@@ -75,8 +56,6 @@ do {
             Write-Host "`n🚀 KAPSAMLI GİZLİLİK OPTİMİZASYONU BAŞLIYOR..." -ForegroundColor Magenta
             Write-Log "Kapsamlı gizlilik optimizasyonu başlatılıyor" "INFO" "Privacy"
             try {
-                Backup-Registry -ModuleName "Privacy_Full" | Out-Null
-                
                 Write-Host "   → Telemetri kapatılıyor..." -ForegroundColor Yellow
                 Write-Host "   → Kişiselleştirme ayarları yapılıyor..." -ForegroundColor Yellow
                 Write-Host "   → Aktivite takibi devre dışı bırakılıyor..." -ForegroundColor Yellow
@@ -92,10 +71,7 @@ do {
                 )
 
                 foreach ($s in $Settings) {
-                    if (-not (Test-Path $s.Path)) {
-                        New-Item -Path $s.Path -Force | Out-Null
-                    }
-                    Set-ItemProperty -Path $s.Path -Name $s.Name -Value $s.Value -Type DWord -Force -EA SilentlyContinue
+                    Set-OptemizRegistryDword -Path $s.Path -Name $s.Name -Value $s.Value
                 }
                 
                 Write-Log "Kapsamlı gizlilik optimizasyonu tamamlandı ($($Settings.Count) ayar)" "SUCCESS" "Privacy"
@@ -109,14 +85,8 @@ do {
             Write-Host "`n📱 Uygulama izinleri kısıtlanıyor..." -ForegroundColor Yellow
             Write-Log "Uygulama izinleri kısıtlanıyor" "INFO" "Privacy"
             try {
-                Backup-Registry -ModuleName "Privacy_Apps" | Out-Null
-                
                 $AppPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications"
-                if (-not (Test-Path $AppPath)) {
-                    New-Item -Path $AppPath -Force | Out-Null
-                }
-                
-                Set-ItemProperty -Path $AppPath -Name "GlobalUserDisabled" -Value 1 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path $AppPath -Name "GlobalUserDisabled" -Value 1
                 
                 Write-Log "Uygulama izinleri kısıtlandı" "SUCCESS" "Privacy"
                 Write-Host "✅ Arka plan uygulamaları ve bildirim izinleri kısıtlandı." -ForegroundColor Green

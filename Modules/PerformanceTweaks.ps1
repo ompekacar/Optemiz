@@ -13,9 +13,9 @@ function Show-PerfMenu {
 
     Write-Host "   1. Yüksek Performans Güç Planı" -ForegroundColor Cyan
     Write-Host "   2. Görsel Efektleri Azalt" -ForegroundColor Cyan
-    Write-Host "   3. Hizmetleri Optimize Et" -ForegroundColor Cyan
+    Write-Host "   3. Hizmetleri İncele / İsteğe Bağlı Optimize Et" -ForegroundColor Cyan
     Write-Host "   4. Başlangıç Programlarını Göster" -ForegroundColor Cyan
-    Write-Host "   5. ⚡ Full Performance Optimization" -ForegroundColor Magenta
+    Write-Host "   5. ⚡ Full Performance Optimization (Onaylı)" -ForegroundColor Magenta
     Write-Host "   0. Ana Menüye Dön" -ForegroundColor Red
     Write-Host "`n════════════════════════════════════════════════════════════" -ForegroundColor Cyan
     Write-Host "   Seçiminiz → " -ForegroundColor Yellow -NoNewline
@@ -30,7 +30,7 @@ do {
             Write-Host "`n⚡ Yüksek Performans planı aktif ediliyor..." -ForegroundColor Yellow
             Write-Log "Yüksek Performans planı aktif ediliyor" "INFO" "PerformanceTweaks"
             try {
-                powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
+                Set-OptemizPowerPlan -Scheme "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
                 Write-Log "Yüksek Performans planı aktif edildi" "SUCCESS" "PerformanceTweaks"
                 Write-Host "✅ Yüksek Performans planı aktif edildi." -ForegroundColor Green
             } catch {
@@ -42,12 +42,8 @@ do {
             Write-Host "`n🎨 Görsel efektler azaltılıyor..." -ForegroundColor Yellow
             Write-Log "Görsel efektler azaltılıyor" "INFO" "PerformanceTweaks"
             try {
-                Backup-Registry -ModuleName "VisualEffects" | Out-Null
                 $visualPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects"
-                if (-not (Test-Path $visualPath)) {
-                    New-Item -Path $visualPath -Force | Out-Null
-                }
-                Set-ItemProperty -Path $visualPath -Name "VisualFXSetting" -Value 2 -Type DWord -Force -EA SilentlyContinue
+                Set-OptemizRegistryDword -Path $visualPath -Name "VisualFXSetting" -Value 2
                 Write-Log "Görsel efektler performans için azaltıldı" "SUCCESS" "PerformanceTweaks"
                 Write-Host "✅ Görsel efektler performans için azaltıldı." -ForegroundColor Green
             } catch {
@@ -56,25 +52,34 @@ do {
             }
         }
         "3" {
-            Write-Host "`n🔧 Hizmetler optimize ediliyor..." -ForegroundColor Yellow
-            Write-Log "Hizmet optimizasyonu başlatılıyor" "INFO" "PerformanceTweaks"
-            try {
-                Backup-Registry -ModuleName "Services" | Out-Null
-                $Services = @("SysMain","WSearch","DiagTrack","dps","XblAuthManager","XblGameSave")
+            Write-Host "`n⚠️ Hizmetleri elle değiştirmek Windows Search, SysMain ve tanılama özelliklerini etkileyebilir." -ForegroundColor Yellow
+            Write-Host "Değişiklikler yedeklenir; ana menüdeki geri alma seçeneği kullanılabilir." -ForegroundColor Yellow
+            $confirm = Read-Host "Seçili hizmetleri Manual yapmak istiyor musunuz? (E/H)"
+            if ($confirm -match '^[Ee]$') {
+                $Services = @("SysMain", "WSearch", "DiagTrack", "dps", "XblAuthManager", "XblGameSave")
                 $optimizedCount = 0
-                
+                $availableCount = 0
+                $serviceErrors = New-Object 'System.Collections.Generic.List[string]'
                 foreach ($svc in $Services) {
                     if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
-                        Set-Service -Name $svc -StartupType Manual -ErrorAction SilentlyContinue
-                        $optimizedCount++
+                        $availableCount++
+                        try {
+                            Set-OptemizServiceStartup -Name $svc -StartupType Manual
+                            $optimizedCount++
+                        } catch {
+                            $serviceErrors.Add("$svc | $($_.Exception.Message)")
+                        }
                     }
                 }
-                
-                Write-Log "Hizmet optimizasyonu tamamlandı ($optimizedCount hizmet)" "SUCCESS" "PerformanceTweaks"
-                Write-Host "✅ Hizmet optimizasyonu uygulandı ($optimizedCount hizmet)." -ForegroundColor Green
-            } catch {
-                Write-Log "Hizmet optimizasyonu hatası: $($_.Exception.Message)" "WARNING" "PerformanceTweaks"
-                Write-Host "⚠️  Bazı hizmetler değiştirilemedi." -ForegroundColor Yellow
+                if ($serviceErrors.Count -gt 0) {
+                    Write-Log "Hizmet ayarları kısmen uygulandı ($optimizedCount); başarısız: $($serviceErrors.Count)" "WARNING" "PerformanceTweaks" ($serviceErrors -join [Environment]::NewLine)
+                } elseif ($availableCount -eq 0) {
+                    Write-Log "Bu Windows kurulumunda listelenen hizmetler bulunamadı" "INFO" "PerformanceTweaks"
+                } else {
+                    Write-Log "Onaylanan hizmet ayarları uygulandı ($optimizedCount hizmet)" "SUCCESS" "PerformanceTweaks"
+                }
+            } else {
+                Write-Log "Hizmet ayarı değişikliği iptal edildi" "INFO" "PerformanceTweaks"
             }
         }
         "4" {
@@ -94,34 +99,42 @@ do {
             }
         }
         "5" {
-            Write-Host "`n🚀 FULL PERFORMANS OPTİMİZASYONU BAŞLIYOR..." -ForegroundColor Magenta
-            Write-Log "Full performans optimizasyonu başlatılıyor" "INFO" "PerformanceTweaks"
-            try {
-                Backup-Registry -ModuleName "Performance_Full" | Out-Null
-                
-                Write-Host "   → Yüksek performans planı aktif ediliyor..." -ForegroundColor Yellow
-                powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>&1 | Out-Null
-                
-                Write-Host "   → Görsel efektler azaltılıyor..." -ForegroundColor Yellow
-                $visualPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects"
-                if (-not (Test-Path $visualPath)) {
-                    New-Item -Path $visualPath -Force | Out-Null
-                }
-                Set-ItemProperty -Path $visualPath -Name "VisualFXSetting" -Value 2 -Type DWord -Force -EA SilentlyContinue
-                
-                Write-Host "   → Arka plan hizmetleri optimize ediliyor..." -ForegroundColor Yellow
-                $Services = @("SysMain","WSearch")
-                foreach ($svc in $Services) {
-                    if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
-                        Set-Service -Name $svc -StartupType Manual -ErrorAction SilentlyContinue
+            Write-Host "`n⚠️ Güç planı, görsel efektler ve hizmet ayarları değiştirilecek." -ForegroundColor Yellow
+            Write-Host "Hizmet değişiklikleri Search/SysMain özelliklerini etkileyebilir; ayarlar geri alınabilir." -ForegroundColor Yellow
+            $confirm = Read-Host "Tam performans ayarlarını uygulamak istiyor musunuz? (E/H)"
+            if ($confirm -match '^[Ee]$') {
+                Write-Host "`n🚀 FULL PERFORMANS OPTİMİZASYONU BAŞLIYOR..." -ForegroundColor Magenta
+                Write-Log "Full performans optimizasyonu başlatılıyor" "INFO" "PerformanceTweaks"
+                try {
+                    Write-Host "   → Yüksek performans planı aktif ediliyor..." -ForegroundColor Yellow
+                    Set-OptemizPowerPlan -Scheme "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+
+                    Write-Host "   → Görsel efektler azaltılıyor..." -ForegroundColor Yellow
+                    $visualPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects"
+                    Set-OptemizRegistryDword -Path $visualPath -Name "VisualFXSetting" -Value 2
+
+                    Write-Host "   → Arka plan hizmetleri optimize ediliyor..." -ForegroundColor Yellow
+                    $Services = @("SysMain", "WSearch")
+                    $serviceErrors = New-Object 'System.Collections.Generic.List[string]'
+                    foreach ($svc in $Services) {
+                        if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
+                            try { Set-OptemizServiceStartup -Name $svc -StartupType Manual }
+                            catch { $serviceErrors.Add("$svc | $($_.Exception.Message)") }
+                        }
                     }
+
+                    if ($serviceErrors.Count -gt 0) {
+                        Write-Log "Performans ayarları kısmen uygulandı; hizmet hatası: $($serviceErrors.Count)" "WARNING" "PerformanceTweaks" ($serviceErrors -join [Environment]::NewLine)
+                    } else {
+                        Write-Log "Full Performans Optimizasyonu tamamlandı" "SUCCESS" "PerformanceTweaks"
+                        Write-Host "✅ Tam performans optimizasyonu tamamlandı!" -ForegroundColor Green
+                    }
+                } catch {
+                    Write-Log "Full performans ayarları kısmen uygulanmış olabilir: $($_.Exception.Message)" "ERROR" "PerformanceTweaks"
+                    Write-Host "❌ Hata oluştu. Ana menüden ayarları geri alabilirsiniz." -ForegroundColor Red
                 }
-                
-                Write-Log "Full Performans Optimizasyonu tamamlandı" "SUCCESS" "PerformanceTweaks"
-                Write-Host "✅ Tam performans optimizasyonu tamamlandı!" -ForegroundColor Green
-            } catch {
-                Write-Log "Full performans hatası: $($_.Exception.Message)" "ERROR" "PerformanceTweaks"
-                Write-Host "❌ Hata oluştu: $($_.Exception.Message)" -ForegroundColor Red
+            } else {
+                Write-Log "Tam performans optimizasyonu kullanıcı tarafından iptal edildi" "INFO" "PerformanceTweaks"
             }
         }
         "0" { 

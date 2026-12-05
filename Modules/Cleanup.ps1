@@ -11,9 +11,9 @@ function Show-CleanupMenu {
     Write-Host "╚═══════════════════════════════════════════════════════════╝" -ForegroundColor Green
     Write-Host ""
     Write-Host "   1. Windows Disk Temizleme Aracı" -ForegroundColor Cyan
-    Write-Host "   2. Geçici Dosyaları Temizle" -ForegroundColor Cyan
-    Write-Host "   3. Önbellek ve Güncelleme Dosyalarını Temizle" -ForegroundColor Cyan
-    Write-Host "   4. ⚡ Tam Temizlik" -ForegroundColor Magenta
+    Write-Host "   2. Güvenli Geçici Dosya Temizliği" -ForegroundColor Cyan
+    Write-Host "   3. Kullanıcı İnternet Önbelleğini Temizle" -ForegroundColor Cyan
+    Write-Host "   4. ⚡ Güvenli Tam Temizlik" -ForegroundColor Magenta
     Write-Host "   0. Ana Menüye Dön" -ForegroundColor Red
 }
 
@@ -23,56 +23,79 @@ do {
 
     switch ($cleanChoice) {
         "1" {
-            Write-Host "`n🧼 Windows Disk Temizleme aracı kontrol ediliyor..." -ForegroundColor Yellow
+            Write-Host "`n🧼 Windows Disk Temizleme aracı açılıyor..." -ForegroundColor Yellow
             try {
                 $cleanMgr = Get-Command cleanmgr.exe -ErrorAction Stop
-                $result = Invoke-NativeCommand -AllowNonZero -FilePath $cleanMgr.Source -Arguments @("/sagerun:1")
-                if ($result.ExitCode -eq 0) {
-                    Write-Log "Disk Temizleme aracı başarıyla çalıştırıldı" "SUCCESS" "Cleanup"
-                } else {
-                    Write-Log "Disk Temizleme ayarı bulunamadı veya /sagerun:1 çalıştırılamadı" "WARNING" "Cleanup" "Çıkış kodu: $($result.ExitCode)"
-                }
+                Start-Process -FilePath $cleanMgr.Source -ErrorAction Stop
+                Write-Log "Windows Disk Temizleme aracı açıldı; temizlenecek öğeleri Windows'ta seçin" "INFO" "Cleanup"
             } catch {
-                Write-Log "Disk Temizleme hatası: $($_.Exception.Message)" "WARNING" "Cleanup"
+                Write-Log "Disk Temizleme aracı açılamadı: $($_.Exception.Message)" "WARNING" "Cleanup"
             }
         }
         "2" {
-            Write-Host "`n🗑️  Geçici dosyalar temizleniyor..." -ForegroundColor Yellow
-            $skipped = 0
-            foreach ($folder in @($env:TEMP, "C:\Windows\Temp", "C:\Windows\Prefetch")) {
-                if (-not (Test-Path -LiteralPath $folder)) { continue }
-                foreach ($item in Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue) {
-                    try { Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop }
-                    catch { $skipped++ }
+            Write-Host "`n🗑️  Yalnızca doğrulanmış geçici klasörlerin içeriği temizlenecek." -ForegroundColor Yellow
+            $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
+            if ($confirm -match '^[Ee]$') {
+                $result = Invoke-OptemizTempCleanup
+                $details = $result.SkippedItems -join [Environment]::NewLine
+                if ($result.SkippedCount -gt 0) {
+                    Write-Log "Geçici dosya temizliği tamamlandı; kaldırılan öğe: $($result.RemovedCount), atlanan: $($result.SkippedCount)" "WARNING" "Cleanup" $details
+                } else {
+                    Write-Log "Geçici dosya temizliği tamamlandı; kaldırılan öğe: $($result.RemovedCount)" "SUCCESS" "Cleanup"
                 }
+            } else {
+                Write-Log "Geçici dosya temizliği kullanıcı tarafından iptal edildi" "INFO" "Cleanup"
             }
-            Write-Log "Geçici dosyalar temizlendi; atlanan öğe: $skipped" "SUCCESS" "Cleanup"
         }
         "3" {
-            Write-Host "`n🔄 Önbellek ve güncelleme dosyaları temizleniyor..." -ForegroundColor Yellow
-            $failed = 0
-            foreach ($folder in @("C:\Windows\Prefetch", "C:\Windows\SoftwareDistribution\Download", "$env:LOCALAPPDATA\Microsoft\Windows\INetCache")) {
-                if (-not (Test-Path -LiteralPath $folder)) { continue }
-                foreach ($item in Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue) {
-                    try { Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop }
-                    catch { $failed++ }
-                }
-            }
-            Write-Log "Önbellek temizliği tamamlandı; atlanan öğe: $failed" "SUCCESS" "Cleanup"
-        }
-        "4" {
-            Write-Host "`n🚀 TAM TEMİZLİK MODU BAŞLIYOR..." -ForegroundColor Magenta
-            try {
-                Backup-Registry -ModuleName "Cleanup" | Out-Null
-                foreach ($folder in @($env:TEMP, "C:\Windows\Temp", "C:\Windows\Prefetch", "C:\Windows\SoftwareDistribution\Download")) {
-                    if (-not (Test-Path -LiteralPath $folder)) { continue }
-                    foreach ($item in Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue) {
-                        try { Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop } catch { }
+            Write-Host "`n🌐 Kullanıcı internet önbelleği temizlenecek; bazı siteler sonraki açılışta yeniden yüklenebilir." -ForegroundColor Yellow
+            $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
+            if ($confirm -match '^[Ee]$') {
+                $cacheFolder = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "Microsoft\Windows\INetCache" } else { $null }
+                $skippedItems = New-Object 'System.Collections.Generic.List[string]'
+                $removed = 0
+                if (-not $cacheFolder -or -not (Test-Path -LiteralPath $cacheFolder -PathType Container)) {
+                    Write-Log "Kullanıcı internet önbelleği klasörü bulunamadı" "INFO" "Cleanup"
+                } else {
+                    try {
+                        foreach ($item in Get-ChildItem -LiteralPath $cacheFolder -Force -ErrorAction Stop) {
+                            if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                                $skippedItems.Add("$($item.FullName) | Bağlantı/junction olduğu için atlandı")
+                                continue
+                            }
+                            try {
+                                Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                                $removed++
+                            } catch {
+                                $skippedItems.Add("$($item.FullName) | $($_.Exception.Message)")
+                            }
+                        }
+                    } catch {
+                        $skippedItems.Add("$cacheFolder | $($_.Exception.Message)")
+                    }
+                    if ($skippedItems.Count -gt 0) {
+                        Write-Log "Kullanıcı internet önbelleği temizlendi; kaldırılan öğe: $removed, atlanan: $($skippedItems.Count)" "WARNING" "Cleanup" ($skippedItems -join [Environment]::NewLine)
+                    } else {
+                        Write-Log "Kullanıcı internet önbelleği temizlendi; kaldırılan öğe: $removed" "SUCCESS" "Cleanup"
                     }
                 }
-                Write-Log "Tam temizlik paketi uygulandı" "SUCCESS" "Cleanup"
-            } catch {
-                Write-Log "Tam temizlik hatası: $($_.Exception.Message)" "WARNING" "Cleanup"
+            } else {
+                Write-Log "Önbellek temizliği kullanıcı tarafından iptal edildi" "INFO" "Cleanup"
+            }
+        }
+        "4" {
+            Write-Host "`n🚀 Güvenli tam temizlik yalnızca doğrulanmış geçici klasörleri kapsar." -ForegroundColor Magenta
+            $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
+            if ($confirm -match '^[Ee]$') {
+                $result = Invoke-OptemizTempCleanup
+                $details = $result.SkippedItems -join [Environment]::NewLine
+                if ($result.SkippedCount -gt 0) {
+                    Write-Log "Güvenli tam temizlik tamamlandı; kaldırılan öğe: $($result.RemovedCount), atlanan: $($result.SkippedCount)" "WARNING" "Cleanup" $details
+                } else {
+                    Write-Log "Güvenli tam temizlik tamamlandı; kaldırılan öğe: $($result.RemovedCount)" "SUCCESS" "Cleanup"
+                }
+            } else {
+                Write-Log "Tam temizlik kullanıcı tarafından iptal edildi" "INFO" "Cleanup"
             }
         }
         "0" { break }
