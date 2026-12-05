@@ -135,7 +135,7 @@ function Show-FinalReport {
                 [math]::Round(($diskGain / $diskBefore) * 100, 1)
             } else { 0 }
 
-            Write-Host "💾 DISK (C:):" -ForegroundColor White
+            Write-Host "💾 DISK (C:)" -ForegroundColor White
             Write-Host "   Öncesi     : $diskBefore GB boş" -ForegroundColor Yellow
             Write-Host "   Sonrası    : $diskAfter GB boş" -ForegroundColor Cyan
 
@@ -154,7 +154,7 @@ function Show-FinalReport {
             Write-Host "   Boş        : $($End.FreeRAM_GB) GB" -ForegroundColor Green
             Write-Host "   Kullanılan : $($End.UsedRAM_GB) GB (%$($End.UsedRAM_Percent))" -ForegroundColor Green
             Write-Host ""
-            Write-Host "💾 DISK (C:):" -ForegroundColor White
+            Write-Host "💾 DISK (C:)" -ForegroundColor White
             Write-Host "   Boş alan   : $($End.FreeDiskSpace_GB) GB" -ForegroundColor Green
         }
 
@@ -206,17 +206,18 @@ function Start-UltraAutoMaintenance {
         @{Name="SystemScan"; Display="🛠️  Sistem Taraması"; Action={
             try {
                 Write-Log "SFC taraması başlatılıyor..." "INFO" "UltraAuto"
-                $null = Invoke-NativeCommand -FilePath "sfc.exe" -Arguments @("/scannow")
+                $sfcOutput = Invoke-NativeCommand -AllowNonZero -FilePath "sfc.exe" -Arguments @("/scannow")
+                Write-Log "SFC taraması tamamlandı. Çıkış kodu: $($sfcOutput.ExitCode)" "INFO" "UltraAuto" ($sfcOutput.Output)
 
                 Write-Log "DISM Kontrolü yapılıyor..." "INFO" "UltraAuto"
-                $dismHealth = Invoke-NativeCommand -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/CheckHealth")
+                $dismResult = Invoke-NativeCommand -AllowNonZero -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/CheckHealth")
 
-                if ($dismHealth -match "No component store corruption detected") {
+                if ($dismResult.ExitCode -eq 0 -and $dismResult.Output -match "(?i)(No component store corruption detected|Bileşen depolama alanında bir bozukluk bulunamadı)") {
                     Write-Log "DISM: Sorun yok - Onarım atlanıyor" "SUCCESS" "UltraAuto"
+                } elseif ($dismResult.ExitCode -eq 0) {
+                    Write-Log "DISM: Kontrol sonuçları incelenmeli; onarım atlanıyor" "WARNING" "UltraAuto" $dismResult.Output
                 } else {
-                    Write-Log "DISM Onarımı başlatılıyor..." "INFO" "UltraAuto"
-                    $null = Invoke-NativeCommand -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/RestoreHealth")
-                    Write-Log "DISM Onarımı tamamlandı" "SUCCESS" "UltraAuto"
+                    Write-Log "DISM: Kontrol başarısız; onarım atlanıyor. Çıkış kodu: $($dismResult.ExitCode)" "WARNING" "UltraAuto" $dismResult.Output
                 }
             } catch {
                 $global:TaskFailed = $true
@@ -225,41 +226,43 @@ function Start-UltraAutoMaintenance {
         }}
 
         @{Name="Cleanup"; Display="🧹 Temizlik ve Optimizasyon"; Action={
-    try {
-        Write-Log "Geçici dosyalar temizleniyor..." "INFO" "UltraAuto"
+            try {
+                Write-Log "Geçici dosyalar temizleniyor..." "INFO" "UltraAuto"
 
-        $tempFolders = @(
-            $env:TEMP,
-            "C:\Windows\Temp",
-            "C:\Windows\Prefetch"
-        )
+                $tempFolders = @($env:TEMP, "C:\Windows\Temp", "C:\Windows\Prefetch")
+                $skippedCount = 0
 
-        $skippedCount = 0
+                foreach ($folder in $tempFolders) {
+                    if (-not (Test-Path -LiteralPath $folder)) { continue }
+                    $items = Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue
 
-        foreach ($folder in $tempFolders) {
-            if (-not (Test-Path -LiteralPath $folder)) {
-                continue
-            }
-
-            $items = Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue
-
-            foreach ($item in $items) {
-                try {
-                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
-                } catch {
-                    $skippedCount++
-                    Write-Log "Kullanımda veya silinemedi; atlandı: $($item.FullName)" "WARNING" "UltraAuto"
+                    foreach ($item in $items) {
+                        try {
+                            Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                        } catch {
+                            $skippedCount++
+                            Write-Log "Kullanımda veya silinemedi; atlandı: $($item.FullName)" "WARNING" "UltraAuto"
+                        }
+                    }
                 }
-            }
-        }
 
-        $null = Invoke-NativeCommand -FilePath "cleanmgr.exe" -Arguments @("/sagerun:1")
-        Write-Log "Temizlik tamamlandı. Atlanan öğe sayısı: $skippedCount" "SUCCESS" "UltraAuto"
-    } catch {
-        $global:TaskFailed = $true
-        Write-Log "Temizlik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
-    }
-}}
+                try {
+                    $cleanMgr = Invoke-NativeCommand -AllowNonZero -FilePath "cleanmgr.exe" -Arguments @("/sagerun:1")
+                    if ($cleanMgr.ExitCode -eq 0) {
+                        Write-Log "Windows Disk Temizleme seçenekleri tamamlandı" "SUCCESS" "UltraAuto"
+                    } else {
+                        Write-Log "Disk Temizleme /sagerun:1 yürütülemedi veya ayar yapılmamış" "WARNING" "UltraAuto" "Çıkış kodu: $($cleanMgr.ExitCode)"
+                    }
+                } catch {
+                    Write-Log "Disk Temizleme atlandı: $($_.Exception.Message)" "WARNING" "UltraAuto"
+                }
+
+                Write-Log "Temizlik tamamlandı. Atlanan öğe sayısı: $skippedCount" "SUCCESS" "UltraAuto"
+            } catch {
+                $global:TaskFailed = $true
+                Write-Log "Temizlik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
+            }
+        }}
 
         @{Name="PerformanceTweaks"; Display="⚡ Performans Optimizasyonu"; Action={
             try {
@@ -276,9 +279,7 @@ function Start-UltraAutoMaintenance {
             try {
                 Write-Log "Telemetri kapatılıyor..." "INFO" "UltraAuto"
                 $path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection"
-                if (-not (Test-Path $path)) {
-                    New-Item -Path $path -Force -ErrorAction Stop | Out-Null
-                }
+                if (-not (Test-Path $path)) { New-Item -Path $path -Force -ErrorAction Stop | Out-Null }
                 Set-ItemProperty -Path $path -Name "AllowTelemetry" -Value 0 -Type DWord -Force -ErrorAction Stop
                 Write-Log "Gizlilik ayarları uygulandı" "SUCCESS" "UltraAuto"
             } catch {
@@ -289,11 +290,13 @@ function Start-UltraAutoMaintenance {
 
         @{Name="NetworkOptimization"; Display="🌐 Ağ Optimizasyonu"; Action={
             try {
-                Write-Log "DNS ve IP yenileniyor..." "INFO" "UltraAuto"
-                $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/flushdns")
-                $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/release")
-                $null = Invoke-NativeCommand -FilePath "ipconfig.exe" -Arguments @("/renew")
-                Write-Log "Ağ optimizasyonu tamamlandı" "SUCCESS" "UltraAuto"
+                Write-Log "DNS önbelleği temizleniyor..." "INFO" "UltraAuto"
+                $dnsResult = Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/flushdns")
+                if ($dnsResult.ExitCode -eq 0) {
+                    Write-Log "DNS önbelleği temizlendi; IP release/renew atlandı" "SUCCESS" "UltraAuto"
+                } else {
+                    Write-Log "DNS önbelleği temizlenemedi; IP release/renew atlandı" "WARNING" "UltraAuto" "Çıkış kodu: $($dnsResult.ExitCode)"
+                }
             } catch {
                 $global:TaskFailed = $true
                 Write-Log "Ağ hatası: $($_.Exception.Message)" "ERROR" "UltraAuto"
@@ -304,9 +307,7 @@ function Start-UltraAutoMaintenance {
             try {
                 Write-Log "Game Mode ve arka plan ayarları yapılıyor..." "INFO" "UltraAuto"
                 $gamePath = "HKCU:\Software\Microsoft\GameBar"
-                if (-not (Test-Path $gamePath)) {
-                    New-Item -Path $gamePath -Force -ErrorAction Stop | Out-Null
-                }
+                if (-not (Test-Path $gamePath)) { New-Item -Path $gamePath -Force -ErrorAction Stop | Out-Null }
                 Set-ItemProperty -Path $gamePath -Name "AllowAutoGameMode" -Value 1 -Type DWord -Force -ErrorAction Stop
                 Write-Log "Oyun optimizasyonu tamamlandı" "SUCCESS" "UltraAuto"
             } catch {
@@ -451,9 +452,7 @@ do {
             $modules = @("SystemScan", "Cleanup", "PerformanceTweaks", "Privacy", "NetworkOptimization", "GamingOptimization", "DriverFix", "RAMDiagnostics", "DiskRepair")
 
             $startTime = Get-Date
-            foreach ($m in $modules) {
-                Import-OptemizModule $m
-            }
+            foreach ($m in $modules) { Import-OptemizModule $m }
             $duration = [math]::Round(((Get-Date) - $startTime).TotalMinutes, 1)
             Close-HtmlReport
             Show-FinalReport -Duration $duration
