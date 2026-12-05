@@ -143,11 +143,15 @@ function Start-UltraAutoMaintenance {
         @{Name="Cleanup"; Action={
             try {
                 $skipped = 0
+                $skippedItems = New-Object 'System.Collections.Generic.List[string]'
                 foreach ($folder in @($env:TEMP, "C:\Windows\Temp", "C:\Windows\Prefetch")) {
                     if (-not (Test-Path -LiteralPath $folder)) { continue }
                     foreach ($item in Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue) {
                         try { Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop }
-                        catch { $skipped++; Write-Log "Kullanımda veya silinemedi; atlandı: $($item.FullName)" "WARNING" "UltraAuto" }
+                        catch {
+                            $skipped++
+                            $skippedItems.Add("$($item.FullName) | $($_.Exception.Message)")
+                        }
                     }
                 }
 
@@ -157,7 +161,12 @@ function Start-UltraAutoMaintenance {
                     else { Write-Log "Windows Disk Temizleme işlemi tamamlandı" "SUCCESS" "UltraAuto" }
                 } catch { Write-Log "Disk Temizleme atlandı: $($_.Exception.Message)" "WARNING" "UltraAuto" }
 
-                Write-Log "Temizlik tamamlandı. Atlanan öğe sayısı: $skipped" "SUCCESS" "UltraAuto"
+                if ($skippedItems.Count -gt 0) {
+                    $skippedDetails = $skippedItems -join [Environment]::NewLine
+                    Write-Log "Temizlik tamamlandı. Atlanan geçici öğe sayısı: $skipped" "WARNING" "UltraAuto" $skippedDetails
+                } else {
+                    Write-Log "Temizlik tamamlandı. Atlanan öğe sayısı: 0" "SUCCESS" "UltraAuto"
+                }
             } catch { $global:TaskFailed = $true; Write-Log "Temizlik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
         @{Name="Performance"; Action={
