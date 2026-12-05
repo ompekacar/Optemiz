@@ -119,6 +119,7 @@ Backups/Settings/
 
 - **Oğuz** ([@ompekacar](https://github.com/ompekacar))
 - **Grok** (xAI) - Kod ve mimari destek
+- **GitHub Copilot** - Kod geliştirme, hata düzeltme ve dokümantasyon desteği
 
 ---
 
