@@ -279,7 +279,7 @@ function Show-MainMenu {
     Write-Host "   10. BSOD Analizi"
     Write-Host ""
     Write-Host "   11. TÜMÜNÜ ÇALIŞTIR (Klasik Tam Bakım)"
-    Write-Host "   12. 🔥 ULTRA OTOMATİK BAKIM (Hiç Soru Yok)"
+    Write-Host "   12. 🔥 ULTRA OTOMATİK BAKIM (Tarama, Temizlik, DNS, Sürücü)"
     Write-Host ""
     Write-Host "   13. 📊 Log'u Tarayıcıda Aç"
     Write-Host "   14. 📋 Son Bakım Raporunu Göster"
