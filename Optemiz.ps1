@@ -311,7 +311,7 @@ do {
         "13" { Open-HtmlReport }
         "14" { Show-FinalReport }
         "15" { Check-Update }
-        "16" { Restore-OptemizChanges }
+        "16" { [void](Restore-OptemizChanges) }
         "0" { Write-Log "Optemiz kapatıldı" "SUCCESS" "System"; exit }
         default { Write-Host "Geçersiz seçim" -ForegroundColor Red }
     }
