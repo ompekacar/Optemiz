@@ -1,8 +1,8 @@
 # =============================================
-# Optemiz.ps1 - ANA SCRIPT v2.1.6
+# Optemiz.ps1 - ANA SCRIPT v2.1.5
 # =============================================
 
-$ScriptVersion = "2.1.6"
+$ScriptVersion = "2.1.5"
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ModulePath = "$ScriptRoot\Modules"
 
@@ -199,7 +199,19 @@ function Check-Update {
     try {
         if (-not (Test-InternetConnection)) { Write-Host "İnternet bağlantısı yok." -ForegroundColor Red; return }
         $latest = Invoke-RestMethod -Uri "https://api.github.com/repos/ompekacar/Optemiz/releases/latest" -TimeoutSec 5 -ErrorAction Stop
-        if ($latest.tag_name -ne "v$ScriptVersion") { Write-Host "Yeni sürüm: $($latest.tag_name)" -ForegroundColor Green } else { Write-Host "En güncel sürüm kullanılıyor: v$ScriptVersion" -ForegroundColor Green }
+        $latestTag = [string]$latest.tag_name
+        if ($latestTag -notmatch '^v?(\d+\.\d+(?:\.\d+){0,2})$') { throw "Geçersiz sürüm etiketi: $latestTag" }
+
+        $latestVersion = [version]$Matches[1]
+        $currentVersion = [version]$ScriptVersion
+
+        if ($latestVersion -gt $currentVersion) {
+            Write-Host "Yeni sürüm: v$latestVersion" -ForegroundColor Green
+        } elseif ($latestVersion -lt $currentVersion) {
+            Write-Host "Kurulu sürüm (v$currentVersion), GitHub'daki son yayımdan (v$latestVersion) daha yeni." -ForegroundColor Cyan
+        } else {
+            Write-Host "En güncel sürüm kullanılıyor: v$ScriptVersion" -ForegroundColor Green
+        }
     } catch { Write-Log "Güncelleme kontrol hatası: $($_.Exception.Message)" "WARNING" "UpdateCheck" }
 }
 
