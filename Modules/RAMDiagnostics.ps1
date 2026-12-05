@@ -14,7 +14,7 @@ function Show-RAMMenu {
     Write-Host "   1. RAM Bilgilerini Göster (Ayrıntılı)" -ForegroundColor Cyan
     Write-Host "   2. Windows Bellek Tanılama Aracını Çalıştır" -ForegroundColor Cyan
     Write-Host "   3. Mevcut RAM Kullanımını Göster" -ForegroundColor Cyan
-    Write-Host "   4. RAM Sorunlarını Tara (SFC + DISM)" -ForegroundColor Cyan
+    Write-Host "   4. Windows Sistem Dosyalarını Tara/Onar (SFC + DISM)" -ForegroundColor Cyan
     Write-Host "   0. Ana Menüye Dön" -ForegroundColor Red
     Write-Host "`n════════════════════════════════════════════════════════════" -ForegroundColor Cyan
     Write-Host "   Seçiminiz → " -ForegroundColor Yellow -NoNewline
@@ -29,7 +29,7 @@ do {
             Write-Host "`n🧠 Detaylı RAM bilgileri alınıyor..." -ForegroundColor Yellow
             Write-Log "Detaylı RAM bilgileri sorgulanıyor" "INFO" "RAMDiagnostics"
             try {
-                $ramInfo = Get-WmiObject Win32_PhysicalMemory -ErrorAction Stop
+                $ramInfo = Get-CimInstance Win32_PhysicalMemory -ErrorAction Stop
                 if ($ramInfo) {
                     Write-Host ""
                     $ramInfo | Select-Object `
@@ -88,19 +88,29 @@ do {
             }
         }
         "4" { 
-            Write-Host "`n🔧 RAM ile ilgili sistem taraması yapılıyor (uzun sürebilir)..." -ForegroundColor Yellow
-            Write-Log "SFC + DISM (RAM taraması) başlatılıyor" "INFO" "RAMDiagnostics"
+            Write-Host "`n🔧 Windows sistem dosyaları taranıyor ve bileşen deposu onarılıyor (uzun sürebilir)..." -ForegroundColor Yellow
+            Write-Log "SFC + DISM sistem taraması başlatılıyor" "INFO" "RAMDiagnostics"
             try {
                 Write-Host "   → SFC taraması başlıyor..." -ForegroundColor Yellow
-                sfc /scannow 2>&1 | Out-Null
+                $sfc = Invoke-NativeCommand -AllowNonZero -FilePath "sfc.exe" -Arguments @("/scannow")
+                $sfcOutcome = Get-OptemizSfcOutcome -ExitCode $sfc.ExitCode -Output $sfc.Output
+                Write-Log $sfcOutcome.Message $sfcOutcome.Level "RAMDiagnostics" $sfc.Output
                 
                 Write-Host "   → DISM onarımı başlıyor..." -ForegroundColor Yellow
-                DISM /Online /Cleanup-Image /RestoreHealth 2>&1 | Out-Null
-                
-                Write-Log "SFC + DISM (RAM taraması) tamamlandı" "SUCCESS" "RAMDiagnostics"
-                Write-Host "✅ RAM sistem taraması tamamlandı." -ForegroundColor Green
+                $dism = Invoke-NativeCommand -AllowNonZero -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/RestoreHealth")
+                if ($dism.ExitCode -eq 0) {
+                    Write-Log "DISM onarımı başarıyla tamamlandı" "SUCCESS" "RAMDiagnostics" $dism.Output
+                } else {
+                    Write-Log "DISM onarımı başarısız; çıkış kodu: $($dism.ExitCode)" "WARNING" "RAMDiagnostics" $dism.Output
+                }
+
+                if ($sfc.ExitCode -eq 0 -and $dism.ExitCode -eq 0 -and $sfcOutcome.Level -eq "SUCCESS") {
+                    Write-Host "✅ Sistem taraması tamamlandı; SFC sonucunu raporda inceleyin." -ForegroundColor Green
+                } else {
+                    Write-Host "⚠️  Sistem taraması uyarı veya hata ile tamamlandı; raporu inceleyin." -ForegroundColor Yellow
+                }
             } catch {
-                Write-Log "RAM taraması hatası: $($_.Exception.Message)" "ERROR" "RAMDiagnostics"
+                Write-Log "Sistem taraması hatası: $($_.Exception.Message)" "ERROR" "RAMDiagnostics"
                 Write-Host "❌ Hata oluştu: $($_.Exception.Message)" -ForegroundColor Red
             }
         }

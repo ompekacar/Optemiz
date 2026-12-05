@@ -98,13 +98,16 @@ function Show-FinalReport {
 
             $diskBefore = $global:StartSnapshot.FreeDiskSpace_GB
             $diskAfter = $End.FreeDiskSpace_GB
-            $diskGain = [math]::Round($diskAfter - $diskBefore, 2)
-            Write-Host "💾 DISK (C:)"
-            Write-Host "   Öncesi : $diskBefore GB boş" -ForegroundColor Yellow
-            Write-Host "   Sonrası: $diskAfter GB boş" -ForegroundColor Cyan
-            if ($diskGain -gt 0.01) { Write-Host "   Kazanç : +$diskGain GB" -ForegroundColor Green }
-            elseif ($diskGain -lt -0.01) { Write-Host "   Değişim: $diskGain GB" -ForegroundColor Yellow }
-            else { Write-Host "   Değişim: Değişmedi" -ForegroundColor Gray }
+            if ($null -ne $diskBefore -and $null -ne $diskAfter) {
+                $diskGain = [math]::Round($diskAfter - $diskBefore, 2)
+                $systemDrive = if ($End.SystemDrive) { $End.SystemDrive } else { $global:StartSnapshot.SystemDrive }
+                Write-Host "💾 DISK ($systemDrive)"
+                Write-Host "   Öncesi : $diskBefore GB boş" -ForegroundColor Yellow
+                Write-Host "   Sonrası: $diskAfter GB boş" -ForegroundColor Cyan
+                if ($diskGain -gt 0.01) { Write-Host "   Kazanç : +$diskGain GB" -ForegroundColor Green }
+                elseif ($diskGain -lt -0.01) { Write-Host "   Değişim: $diskGain GB" -ForegroundColor Yellow }
+                else { Write-Host "   Değişim: Değişmedi" -ForegroundColor Gray }
+            }
         }
 
         Write-Host ""
@@ -114,16 +117,29 @@ function Show-FinalReport {
             Write-Host "⚙️ CPU KULLANIMI: $cpuUsage %" -ForegroundColor Green
         }
         Write-Host ""
-        Write-Host "✅ Bakım tamamlandı!" -ForegroundColor Green
-        Write-Log "Final rapor gösterildi" "SUCCESS" "Optemiz"
+        if ($global:OperationCount -le 0) {
+            Write-Host "ℹ️ Bu oturum için otomatik bakım özeti bulunmuyor." -ForegroundColor Cyan
+            Write-Log "Rapor gösterildi; otomatik bakım özeti bulunmuyor" "INFO" "Optemiz"
+        } elseif ($global:ErrorCount -gt 0) {
+            Write-Host "⚠️ Bakım tamamlandı; başarısız veya eksik görevler var." -ForegroundColor Red
+            Write-Log "Final rapor gösterildi; başarısız/eksik görev: $($global:ErrorCount)" "WARNING" "Optemiz"
+        } elseif ($global:WarningCount -gt 0) {
+            Write-Host "⚠️ Bakım tamamlandı; uyarılar var." -ForegroundColor Yellow
+            Write-Log "Final rapor gösterildi; uyarı: $($global:WarningCount)" "WARNING" "Optemiz"
+        } else {
+            Write-Host "✅ Bakım tamamlandı!" -ForegroundColor Green
+            Write-Log "Final rapor gösterildi" "SUCCESS" "Optemiz"
+        }
     } catch { Write-Log "Final rapor hatası: $($_.Exception.Message)" "ERROR" "Optemiz" }
 }
 
 function Start-UltraAutoMaintenance {
     $global:OperationCount = 0
     $global:SuccessCount = 0
+    $global:WarningCount = 0
     $global:ErrorCount = 0
     $global:TaskFailed = $false
+    $global:TaskWarning = $false
     Reset-HtmlReport
     Clear-Host
     Write-Host "🔥 ULTRA OTOMATİK BAKIM BAŞLATILIYOR" -ForegroundColor Red
@@ -135,11 +151,12 @@ function Start-UltraAutoMaintenance {
             try {
                 Write-Log "SFC taraması başlatılıyor..." "INFO" "UltraAuto"
                 $sfc = Invoke-NativeCommand -AllowNonZero -FilePath "sfc.exe" -Arguments @("/scannow")
-                if ($sfc.ExitCode -eq 0) {
-                    Write-Log "SFC taraması tamamlandı" "SUCCESS" "UltraAuto" $sfc.Output
-                } else {
+                $sfcOutcome = Get-OptemizSfcOutcome -ExitCode $sfc.ExitCode -Output $sfc.Output
+                Write-Log $sfcOutcome.Message $sfcOutcome.Level "UltraAuto" $sfc.Output
+                if ($sfc.ExitCode -ne 0) {
                     $global:TaskFailed = $true
-                    Write-Log "SFC taraması başarısız; çıkış kodu: $($sfc.ExitCode)" "WARNING" "UltraAuto" $sfc.Output
+                } elseif ($sfcOutcome.Level -ne "SUCCESS") {
+                    $global:TaskWarning = $true
                 }
 
                 Write-Log "DISM Kontrolü yapılıyor..." "INFO" "UltraAuto"
@@ -150,7 +167,7 @@ function Start-UltraAutoMaintenance {
                 } elseif ($dism.Output -match "(?i)(No component store corruption detected|Bileşen deposunda bozulma algılanmadı)") {
                     Write-Log "DISM: Bileşen deposunda bozulma saptanmadı" "SUCCESS" "UltraAuto"
                 } else {
-                    $global:TaskFailed = $true
+                    $global:TaskWarning = $true
                     Write-Log "DISM sonucu temiz olarak doğrulanamadı; otomatik onarım yapılmadı" "WARNING" "UltraAuto" $dism.Output
                 }
             } catch { $global:TaskFailed = $true; Write-Log "Sistem taraması hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
@@ -159,38 +176,18 @@ function Start-UltraAutoMaintenance {
             try {
                 $skipped = 0
                 $skippedItems = New-Object 'System.Collections.Generic.List[string]'
-                foreach ($folder in @($env:TEMP, "C:\Windows\Temp", "C:\Windows\Prefetch")) {
-                    if (-not (Test-Path -LiteralPath $folder)) { continue }
-                    foreach ($item in Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue) {
-                        try { Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop }
-                        catch {
-                            $skipped++
-                            $skippedItems.Add("$($item.FullName) | $($_.Exception.Message)")
-                        }
-                    }
-                }
-
-                try {
-                    $clean = Invoke-NativeCommand -AllowNonZero -FilePath "cleanmgr.exe" -Arguments @("/sagerun:1")
-                    if ($clean.ExitCode -ne 0) { Write-Log "Disk Temizleme /sagerun:1 ayarı yok veya çalışmadı" "WARNING" "UltraAuto" "Kod: $($clean.ExitCode)" }
-                    else { Write-Log "Windows Disk Temizleme işlemi tamamlandı" "SUCCESS" "UltraAuto" }
-                } catch { Write-Log "Disk Temizleme atlandı: $($_.Exception.Message)" "WARNING" "UltraAuto" }
+                $cleanup = Invoke-OptemizTempCleanup
+                $skipped = $cleanup.SkippedCount
+                $skippedItems.AddRange([string[]]$cleanup.SkippedItems)
 
                 if ($skippedItems.Count -gt 0) {
                     $skippedDetails = $skippedItems -join [Environment]::NewLine
+                    $global:TaskWarning = $true
                     Write-Log "Temizlik tamamlandı. Atlanan geçici öğe sayısı: $skipped" "WARNING" "UltraAuto" $skippedDetails
                 } else {
-                    Write-Log "Temizlik tamamlandı. Atlanan öğe sayısı: 0" "SUCCESS" "UltraAuto"
+                    Write-Log "Geçici dosya temizliği tamamlandı; kaldırılan öğe: $($cleanup.RemovedCount)" "SUCCESS" "UltraAuto"
                 }
             } catch { $global:TaskFailed = $true; Write-Log "Temizlik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
-        }}
-        @{Name="Performance"; Action={
-            try { $null = Invoke-NativeCommand -FilePath "powercfg.exe" -Arguments @("/setactive", "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"); Write-Log "Performans optimizasyonu tamamlandı" "SUCCESS" "UltraAuto" }
-            catch { $global:TaskFailed = $true; Write-Log "Performans hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
-        }}
-        @{Name="Privacy"; Action={
-            try { $path="HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection"; if(-not(Test-Path $path)){New-Item -Path $path -Force|Out-Null}; Set-ItemProperty -Path $path -Name AllowTelemetry -Value 0 -Type DWord -Force; Write-Log "Gizlilik ayarları uygulandı" "SUCCESS" "UltraAuto" }
-            catch { $global:TaskFailed=$true; Write-Log "Gizlilik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
         @{Name="Network"; Action={
             try {
@@ -203,10 +200,6 @@ function Start-UltraAutoMaintenance {
                 }
             }
             catch { $global:TaskFailed=$true; Write-Log "Ağ hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
-        }}
-        @{Name="Gaming"; Action={
-            try { $p="HKCU:\Software\Microsoft\GameBar"; if(-not(Test-Path $p)){New-Item -Path $p -Force|Out-Null}; Set-ItemProperty -Path $p -Name AllowAutoGameMode -Value 1 -Type DWord -Force; Write-Log "Oyun optimizasyonu tamamlandı" "SUCCESS" "UltraAuto" }
-            catch { $global:TaskFailed=$true; Write-Log "Oyun optimizasyonu hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
         @{Name="Driver"; Action={
             try {
@@ -224,7 +217,13 @@ function Start-UltraAutoMaintenance {
 
     foreach ($task in $AutoTasks) {
         $global:TaskFailed = $false
-        try { & $task.Action; if ($global:TaskFailed) { $global:ErrorCount++ } else { $global:SuccessCount++ } }
+        $global:TaskWarning = $false
+        try {
+            & $task.Action
+            if ($global:TaskFailed) { $global:ErrorCount++ }
+            elseif ($global:TaskWarning) { $global:WarningCount++ }
+            else { $global:SuccessCount++ }
+        }
         catch { $global:ErrorCount++; Write-Log "$($task.Name) hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         $global:OperationCount++
     }
@@ -232,6 +231,8 @@ function Start-UltraAutoMaintenance {
     $Duration=[math]::Round(((Get-Date)-$TotalStart).TotalMinutes,1)
     if ($global:ErrorCount -gt 0) {
         Write-Log "Ultra Otomatik Bakım tamamlandı; başarısız/eksik görev: $($global:ErrorCount) - Süre: $Duration dakika" "WARNING" "UltraAuto"
+    } elseif ($global:WarningCount -gt 0) {
+        Write-Log "Ultra Otomatik Bakım tamamlandı; uyarı: $($global:WarningCount) - Süre: $Duration dakika" "WARNING" "UltraAuto"
     } else {
         Write-Log "Ultra Otomatik Bakım tamamlandı - Süre: $Duration dakika" "SUCCESS" "UltraAuto"
     }
@@ -283,11 +284,12 @@ function Show-MainMenu {
     Write-Host "   13. 📊 Log'u Tarayıcıda Aç"
     Write-Host "   14. 📋 Son Bakım Raporunu Göster"
     Write-Host "   15. 🔄 Güncelleme Kontrolü"
+    Write-Host "   16. ↩️  Son Optemiz Ayar Değişikliklerini Geri Al"
     Write-Host ""
     Write-Host "   0.  Çıkış"
     Write-Host ""
     Write-Host "════════════════════════════════════════════════════════════"
-    Write-Host "   Seçiminizi yapın (0-15) →"
+    Write-Host "   Seçiminizi yapın (0-16) →"
 }
 
 do {
@@ -309,8 +311,9 @@ do {
         "13" { Open-HtmlReport }
         "14" { Show-FinalReport }
         "15" { Check-Update }
+        "16" { Restore-OptemizChanges }
         "0" { Write-Log "Optemiz kapatıldı" "SUCCESS" "System"; exit }
         default { Write-Host "Geçersiz seçim" -ForegroundColor Red }
     }
-    if($choice-ne"0") { Read-Host "Devam etmek için Enter" }
+    if ($choice -ne "0") { Read-Host "Devam etmek için Enter" }
 } while($true)

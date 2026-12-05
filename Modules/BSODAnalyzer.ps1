@@ -51,7 +51,7 @@ do {
             }
         }
         "2" {
-            $dumpPath = "C:\Windows\Minidump"
+            $dumpPath = Join-Path $env:SystemRoot "Minidump"
             Write-Log "Minidump klasörü açılıyor" "INFO" "BSODAnalyzer"
             
             if (Test-Path $dumpPath) {
@@ -69,7 +69,7 @@ do {
             }
         }
         "3" {
-            $dumpPath = "C:\Windows\Minidump"
+            $dumpPath = Join-Path $env:SystemRoot "Minidump"
             Write-Log "BSOD dökümanları temizleniyor" "INFO" "BSODAnalyzer"
             
             if (Test-Path $dumpPath) {
@@ -82,9 +82,23 @@ do {
                         $confirm = Read-Host "Emin misiniz? (E/H)"
                         
                         if ($confirm -match '^[Ee]$') {
-                            Remove-Item "$dumpPath\*.dmp" -Force -ErrorAction SilentlyContinue
-                            Write-Log "$count adet minidump temizlendi" "SUCCESS" "BSODAnalyzer"
-                            Write-Host "✅ $count adet BSOD dökümanı temizlendi." -ForegroundColor Green
+                            $removed = 0
+                            $failed = New-Object 'System.Collections.Generic.List[string]'
+                            foreach ($dumpFile in $dumpFiles) {
+                                try {
+                                    Remove-Item -LiteralPath $dumpFile.FullName -Force -ErrorAction Stop
+                                    $removed++
+                                } catch {
+                                    $failed.Add("$($dumpFile.FullName) | $($_.Exception.Message)")
+                                }
+                            }
+                            if ($failed.Count -gt 0) {
+                                Write-Log "Minidump temizliği kısmen tamamlandı; kaldırılan: $removed, atlanan: $($failed.Count)" "WARNING" "BSODAnalyzer" ($failed -join [Environment]::NewLine)
+                                Write-Host "⚠️  Bazı dökümanlar silinemedi; ayrıntıyı raporda inceleyin." -ForegroundColor Yellow
+                            } else {
+                                Write-Log "$removed adet minidump temizlendi" "SUCCESS" "BSODAnalyzer"
+                                Write-Host "✅ $removed adet BSOD dökümanı temizlendi." -ForegroundColor Green
+                            }
                         } else {
                             Write-Log "Minidump temizleme iptal edildi" "INFO" "BSODAnalyzer"
                             Write-Host "⏭️  İptal edildi." -ForegroundColor Cyan

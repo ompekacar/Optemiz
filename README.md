@@ -7,20 +7,20 @@
 
 **Windows için güçlü, otomatik ve modern sistem bakım aracı**
 
-Optemiz; Windows sistemini tarayan, temizleyen, optimize eden, gizlilik ayarlarını yöneten ve bakım sonuçlarını anlaşılır bir raporla sunan bir PowerShell aracıdır.
+Optemiz; Windows sistemini tarayan, güvenli geçici dosyaları temizleyen, isteğe bağlı sistem ayarlarını yöneten ve sonuçları anlaşılır bir raporla sunan bir PowerShell aracıdır.
 
 ---
 
 ## ✨ Yeni ve İyileştirilmiş Özellikler
 
-- **Ultra Otomatik Bakım:** Bakım işlemlerini tek tuşla çalıştırır.
-- **Sistem Tarama ve Onarım:** SFC ve DISM kontrollerini yönetir.
+- **Ultra Otomatik Bakım:** Sistem taraması, güvenli geçici dosya temizliği, DNS önbelleği ve cihaz taramasını çalıştırır; performans ve gizlilik ayarlarını kendiliğinden değiştirmez.
+- **Sistem Tarama ve Onarım:** SFC sonuç metnini ve DISM/CHKDSK çıkış kodlarını raporlar.
 - **Detaylı Bakım Raporu:** Öncesi ve sonrası RAM, disk ve CPU bilgilerini karşılaştırır.
 - **Modern HTML Rapor:** Bakım işlemlerini tarayıcıda incelemek için HTML kayıt oluşturur.
-- **Gelişmiş İşlem Sayacı:** Başarılı ve hatalı işlem sayısını doğru şekilde raporlar.
-- **Güvenli Temizlik:** Kullanımda olan veya kilitli dosyaları atlar ve bakımın kalanına devam eder.
+- **Doğru İşlem Durumu:** Başarılı, uyarılı ve başarısız görevleri ayrı raporlar.
+- **Güvenli Temizlik:** Otomatik bakım yalnızca doğrulanmış geçici klasörleri temizler; Prefetch ve Windows Update dosyalarını otomatik silmez. Kullanıcı önbelleği ayrı onayla temizlenebilir.
+- **Ayarları Geri Alma:** Optemiz'in değiştirdiği kayıt defteri, güç planı ve hizmet değerleri yedeklenir; ana menüdeki 16. seçenekle geri alınabilir.
 - **Güncelleme Kontrolü:** En son sürümü GitHub üzerinden kontrol eder.
-- **Registry Yedekleme:** Belirli işlemler için registry yedeği oluşturabilir.
 - **Ağ, performans, oyun ve gizlilik seçenekleri:** Windows ayarlarını kolayca düzenler.
 - **BSOD Analizi ve Disk Kontrolleri:** Sistem sorunlarını incelemeye yardımcı olur.
 
@@ -42,7 +42,7 @@ Optemiz; Windows sistemini tarayan, temizleyen, optimize eden, gizlilik ayarlar�
 3. **Yönetici olarak çalıştır** seçeneğini seçin.
 4. Menüden **12** seçeneğini seçerek **Ultra Otomatik Bakım** başlatın.
 
-> ⚠️ Optemiz sistem ayarlarını, dosyaları, ağ bağlantısını ve registry değerlerini değiştirebilir. Sisteminiz için gerekli yedekleri almadan çalıştırmayın.
+> ⚠️ Ultra bakım güvenli varsayılanlarla çalışır. Performans, gizlilik ve ağ ayarlarını değiştiren menü seçenekleri ayrıca onay ister; ağ yığını sıfırlaması otomatik olarak geri alınamaz.
 
 ---
 
@@ -65,6 +65,7 @@ Optemiz; Windows sistemini tarayan, temizleyen, optimize eden, gizlilik ayarlar�
 | 13 | HTML bakım raporunu aç |
 | 14 | Son bakım raporunu göster |
 | 15 | Güncelleme kontrolü |
+| 16 | Son Optemiz ayar değişikliklerini geri al |
 | 0 | Çıkış |
 
 ---
@@ -78,10 +79,10 @@ Logs/optimization.log
 Logs/optimization.html
 ```
 
-Registry yedekleri varsayılan olarak şu klasörde tutulur:
+Optemiz ayarlarının geri alma kayıtları şu klasörde tutulur:
 
 ```text
-Backups/
+Backups/Settings/
 ```
 
 ---
@@ -97,9 +98,11 @@ Backups/
 ## ⚠️ Önemli Uyarılar
 
 - Optemiz'i mutlaka **Yönetici olarak** çalıştırın.
-- Ultra Otomatik Bakım; ağ, performans, registry ve gizlilik ayarlarını değiştirebilir.
+- Ultra Otomatik Bakım performans, gizlilik veya güç ayarlarını değiştirmez.
+- Hizmet, güç planı ve gizlilik değişiklikleri kullanıcı seçimiyle uygulanır ve geri alma kaydı oluşturulur.
+- Ağ yığını sıfırlaması özel ağ yapılandırmalarını etkileyebilir ve geri alma kaydı oluşturmaz.
 - Kullanılmakta olan dosyalar temizlik sırasında atlanabilir.
-- Önemli dosyalarınızı ve ayarlarınızı bakım öncesinde yedekleyin.
+- Ayarları geri almak için ana menüde **16** seçeneğini kullanın.
 - İlk çalıştırmada `Logs` ve `Backups` klasörleri otomatik oluşturulur.
 - İşletim sistemi dosyaları veya kritik servisler üzerinden hata oluşması halinde işlemi durdurup sonuçları kontrol edin.
 
@@ -117,7 +120,7 @@ Backups/
 Bu proje **MIT Lisansı** ile kişisel ve ticari kullanım için ücretsiz olarak sunulmaktadır.
 
 **Versiyon:** 2.1.5  
-**Son Güncelleme:** 4 Aralık 2026
+**Son Güncelleme:** 5 Aralık 2026
 
 ---
 

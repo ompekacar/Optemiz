@@ -5,9 +5,11 @@
 
 $LogFolder = "$PSScriptRoot\..\Logs"
 $BackupRoot = "$PSScriptRoot\..\Backups"
+$SettingsBackupRoot = Join-Path $BackupRoot "Settings"
 
 if (-not (Test-Path $LogFolder)) { New-Item -Path $LogFolder -ItemType Directory -Force | Out-Null }
 if (-not (Test-Path $BackupRoot)) { New-Item -Path $BackupRoot -ItemType Directory -Force | Out-Null }
+if (-not (Test-Path $SettingsBackupRoot)) { New-Item -Path $SettingsBackupRoot -ItemType Directory -Force | Out-Null }
 
 $LogPath = "$LogFolder\optimization.log"
 $HtmlLogPath = "$LogFolder\optimization.html"
@@ -103,6 +105,7 @@ function Save-HtmlReport {
             $lines.Add('<div class="summary-box">')
             $lines.Add("    <p>Toplam İşlem: $($global:OperationCount)<br>")
             $lines.Add("    Başarılı: <span style=""color: #00ff88;"">$($global:SuccessCount)</span><br>")
+            $lines.Add("    Uyarı: <span style=""color: #f5c451;"">$($global:WarningCount)</span><br>")
             $lines.Add("    Hata: <span style=""color: #ff6666;"">$($global:ErrorCount)</span></p>")
             $lines.Add('</div>')
         }
@@ -204,26 +207,304 @@ function Invoke-NativeCommand {
     }
 }
 
-# ====================== REGISTRY BACKUP ======================
-function Backup-Registry {
-    param([string]$ModuleName = "General")
+function Get-OptemizSfcOutcome {
+    param(
+        [Parameter(Mandatory = $true)][int]$ExitCode,
+        [string]$Output = ""
+    )
 
-    try {
-        $Date = Get-Date -Format "yyyyMMdd_HHmm"
-        $Path = "$BackupRoot\Registry_${ModuleName}_$Date.reg"
-        if (Test-Path $BackupRoot) {
-            reg export HKCU "$Path" /y 2>&1 | Out-Null
-            if (Test-Path $Path) {
-                Write-Log "Registry yedeği alındı" "SUCCESS" $ModuleName $Path
-                return $Path
-            }
-            Write-Log "Registry yedeği oluşturulamadı" "WARNING" $ModuleName
-            return $null
-        }
-    } catch {
-        Write-Log "Registry yedekleme hatası: $($_.Exception.Message)" "ERROR" $ModuleName
-        return $null
+    if ($ExitCode -ne 0) {
+        return [pscustomobject]@{ Level = "WARNING"; Message = "SFC başarısız oldu; çıkış kodu: $ExitCode" }
     }
+    if ($Output -match "(?i)(did not find any integrity violations|did not find any integrity issues|herhangi bir bütünlük ihlali bulmadı|bütünlük ihlali saptamadı)") {
+        return [pscustomobject]@{ Level = "SUCCESS"; Message = "SFC tamamlandı; bütünlük ihlali bulunmadı" }
+    }
+    if ($Output -match "(?i)(successfully repaired|başarıyla onardı|başarıyla onarıldı)") {
+        return [pscustomobject]@{ Level = "SUCCESS"; Message = "SFC tamamlandı; bozuk dosyalar onarıldı" }
+    }
+    if ($Output -match "(?i)(unable to fix some|could not repair|unable to repair|bazı.*onar(?:amadı|ılamadı)|onar(?:amadı|ılamadı).*bazı)") {
+        return [pscustomobject]@{ Level = "WARNING"; Message = "SFC tamamlandı; bazı dosyalar onarılamadı" }
+    }
+
+    return [pscustomobject]@{ Level = "INFO"; Message = "SFC tamamlandı; sonuç metni doğrulanamadı, ayrıntıyı inceleyin" }
+}
+
+# ====================== SAFE CLEANUP ======================
+function Invoke-OptemizTempCleanup {
+    $folders = @($env:TEMP)
+    if ($env:SystemRoot) { $folders += (Join-Path $env:SystemRoot "Temp") }
+
+    $removed = 0
+    $skipped = New-Object 'System.Collections.Generic.List[string]'
+    $visited = @{}
+
+    foreach ($folder in $folders) {
+        if ([string]::IsNullOrWhiteSpace($folder)) { continue }
+
+        try {
+            $fullPath = [System.IO.Path]::GetFullPath($folder)
+            $rootPath = [System.IO.Path]::GetPathRoot($fullPath)
+            $leaf = [System.IO.Path]::GetFileName($fullPath.TrimEnd('\'))
+            if ($fullPath -eq $rootPath -or $leaf -ne "Temp") {
+                $skipped.Add("$folder | Güvenli geçici klasör yolu olarak doğrulanamadı")
+                continue
+            }
+            if ($visited.ContainsKey($fullPath)) { continue }
+            $visited[$fullPath] = $true
+            if (-not (Test-Path -LiteralPath $fullPath -PathType Container)) {
+                $skipped.Add("$fullPath | Klasör bulunamadı")
+                continue
+            }
+            $folderItem = Get-Item -LiteralPath $fullPath -Force -ErrorAction Stop
+            if ($folderItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                $skipped.Add("$fullPath | Bağlantı/junction olduğu için atlandı")
+                continue
+            }
+
+            $items = Get-ChildItem -LiteralPath $fullPath -Force -ErrorAction Stop
+            foreach ($item in $items) {
+                if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                    $skipped.Add("$($item.FullName) | Bağlantı/junction olduğu için atlandı")
+                    continue
+                }
+                try {
+                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                    $removed++
+                } catch {
+                    $skipped.Add("$($item.FullName) | $($_.Exception.Message)")
+                }
+            }
+        } catch {
+            $skipped.Add("$folder | $($_.Exception.Message)")
+        }
+    }
+
+    return [pscustomobject]@{
+        RemovedCount = $removed
+        SkippedCount = $skipped.Count
+        SkippedItems = @($skipped)
+    }
+}
+
+# ====================== CHANGE JOURNAL AND RESTORE ======================
+function Save-OptemizSettingsJournal {
+    param([Parameter(Mandatory = $true)]$Journal)
+
+    $Journal | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $script:SettingsJournalPath -Encoding UTF8 -Force
+}
+
+function Add-OptemizSettingsJournalEntry {
+    param([Parameter(Mandatory = $true)][hashtable]$Entry)
+
+    if (-not $script:CurrentSettingsJournal) {
+        $script:CurrentSettingsJournal = [ordered]@{
+            Version = 1
+            CreatedAt = (Get-Date).ToString("o")
+            Restored = $false
+            Entries = @()
+        }
+        $script:SettingsJournalPath = Join-Path $SettingsBackupRoot ("settings-{0}-{1}.json" -f $RunID, $PID)
+    }
+
+    $entryKey = "{0}|{1}|{2}" -f $Entry.Type, $Entry.Path, $Entry.Name
+    $exists = @($script:CurrentSettingsJournal.Entries | Where-Object {
+        ("{0}|{1}|{2}" -f $_.Type, $_.Path, $_.Name) -eq $entryKey
+    }).Count -gt 0
+
+    if (-not $exists) {
+        $script:CurrentSettingsJournal.Entries += $Entry
+        Save-OptemizSettingsJournal -Journal $script:CurrentSettingsJournal
+    }
+}
+
+function Register-OptemizRegistryChange {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Name
+    )
+
+    $entry = @{
+        Type = "Registry"
+        Path = $Path
+        Name = $Name
+        Exists = $false
+        Value = $null
+        ValueKind = $null
+    }
+
+    if (Test-Path -LiteralPath $Path) {
+        $key = Get-Item -LiteralPath $Path -ErrorAction Stop
+        if ($key.GetValueNames() -contains $Name) {
+            $entry.Exists = $true
+            $entry.Value = $key.GetValue($Name)
+            $entry.ValueKind = $key.GetValueKind($Name).ToString()
+        }
+    }
+
+    Add-OptemizSettingsJournalEntry -Entry $entry
+}
+
+function Set-OptemizRegistryDword {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][int]$Value
+    )
+
+    Register-OptemizRegistryChange -Path $Path -Name $Name
+    if (-not (Test-Path -LiteralPath $Path)) {
+        New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
+    }
+    $key = Get-Item -LiteralPath $Path -ErrorAction Stop
+    if ($key.GetValueNames() -contains $Name) {
+        Set-ItemProperty -LiteralPath $Path -Name $Name -Value $Value -ErrorAction Stop
+    } else {
+        New-ItemProperty -LiteralPath $Path -Name $Name -Value $Value -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+    }
+}
+
+function Register-OptemizPowerPlanChange {
+    $result = Invoke-NativeCommand -AllowNonZero -FilePath "powercfg.exe" -Arguments @("/getactivescheme")
+    if ($result.ExitCode -ne 0) { throw "Etkin güç planı okunamadı. Kod: $($result.ExitCode)" }
+    if ($result.Output -notmatch "(?i)([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})") {
+        throw "Etkin güç planının kimliği çözümlenemedi."
+    }
+
+    Add-OptemizSettingsJournalEntry -Entry @{
+        Type = "PowerPlan"
+        Path = ""
+        Name = "ActiveScheme"
+        Value = $Matches[1]
+    }
+}
+
+function Set-OptemizPowerPlan {
+    param([Parameter(Mandatory = $true)][guid]$Scheme)
+
+    Register-OptemizPowerPlanChange
+    $result = Invoke-NativeCommand -AllowNonZero -FilePath "powercfg.exe" -Arguments @("/setactive", $Scheme.ToString())
+    if ($result.ExitCode -ne 0) { throw "Güç planı etkinleştirilemedi. Kod: $($result.ExitCode). $($result.Output)" }
+}
+
+function Register-OptemizServiceChange {
+    param([Parameter(Mandatory = $true)][string]$Name)
+
+    $escapedName = $Name.Replace("'", "''")
+    $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='$escapedName'" -ErrorAction Stop
+    if (-not $service) { throw "Hizmet bulunamadı: $Name" }
+    Register-OptemizRegistryChange -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$Name" -Name "DelayedAutoStart"
+
+    Add-OptemizSettingsJournalEntry -Entry @{
+        Type = "ServiceStartup"
+        Path = ""
+        Name = $Name
+        Value = [string]$service.StartMode
+    }
+}
+
+function Set-OptemizServiceStartup {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][ValidateSet("Automatic", "Manual", "Disabled")][string]$StartupType
+    )
+
+    Register-OptemizServiceChange -Name $Name
+    Set-Service -Name $Name -StartupType $StartupType -ErrorAction Stop
+}
+
+function ConvertTo-OptemizRegistryValue {
+    param([string]$Kind, $Value)
+
+    switch ($Kind) {
+        "DWord" { return [int]$Value }
+        "QWord" { return [long]$Value }
+        "String" { return [string]$Value }
+        "ExpandString" { return [string]$Value }
+        "MultiString" { return [string[]]$Value }
+        "Binary" { return [byte[]]$Value }
+        default { throw "Desteklenmeyen kayıt defteri türü: $Kind" }
+    }
+}
+
+function Restore-OptemizChanges {
+    $journalFile = Get-ChildItem -LiteralPath $SettingsBackupRoot -Filter "settings-*.json" -File -ErrorAction Stop |
+        Sort-Object Name -Descending |
+        Where-Object {
+            try { -not (Get-Content -LiteralPath $_.FullName -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).Restored }
+            catch { $false }
+        } |
+        Select-Object -First 1
+
+    if (-not $journalFile) {
+        Write-Log "Geri alınacak Optemiz ayar yedeği bulunamadı" "INFO" "Restore"
+        return $false
+    }
+
+    $journal = Get-Content -LiteralPath $journalFile.FullName -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    Write-Host "`nSon yedekteki $(@($journal.Entries).Count) ayar özgün değerlerine döndürülecek." -ForegroundColor Yellow
+    $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
+    if ($confirm -notmatch '^[Ee]$') {
+        Write-Log "Ayarları geri alma kullanıcı tarafından iptal edildi" "INFO" "Restore"
+        return $false
+    }
+
+    $restoreErrors = New-Object 'System.Collections.Generic.List[string]'
+    $restoredCount = 0
+    $restoreEntries = @($journal.Entries)
+    [array]::Reverse($restoreEntries)
+
+    foreach ($entry in $restoreEntries) {
+        try {
+            switch ($entry.Type) {
+                "Registry" {
+                    if ($entry.Exists) {
+                        if (-not (Test-Path -LiteralPath $entry.Path)) {
+                            New-Item -Path $entry.Path -Force -ErrorAction Stop | Out-Null
+                        }
+                        $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+                        $value = ConvertTo-OptemizRegistryValue -Kind $entry.ValueKind -Value $entry.Value
+                        if ($key.GetValueNames() -contains $entry.Name) {
+                            Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -Force -ErrorAction Stop
+                        }
+                        New-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -Value $value -PropertyType $entry.ValueKind -Force -ErrorAction Stop | Out-Null
+                    } elseif (Test-Path -LiteralPath $entry.Path) {
+                        $key = Get-Item -LiteralPath $entry.Path -ErrorAction Stop
+                        if ($key.GetValueNames() -contains $entry.Name) {
+                            Remove-ItemProperty -LiteralPath $entry.Path -Name $entry.Name -Force -ErrorAction Stop
+                        }
+                    }
+                }
+                "PowerPlan" {
+                    $result = Invoke-NativeCommand -AllowNonZero -FilePath "powercfg.exe" -Arguments @("/setactive", [string]$entry.Value)
+                    if ($result.ExitCode -ne 0) { throw "Güç planı geri yüklenemedi. Kod: $($result.ExitCode)" }
+                }
+                "ServiceStartup" {
+                    $startupType = switch ([string]$entry.Value) {
+                        "Auto" { "Automatic" }
+                        "Manual" { "Manual" }
+                        "Disabled" { "Disabled" }
+                        default { throw "Desteklenmeyen başlangıç türü: $($entry.Value)" }
+                    }
+                    Set-Service -Name $entry.Name -StartupType $startupType -ErrorAction Stop
+                }
+                default { throw "Bilinmeyen yedek türü: $($entry.Type)" }
+            }
+            $restoredCount++
+        } catch {
+            $restoreErrors.Add("$($entry.Type) $($entry.Path) $($entry.Name): $($_.Exception.Message)")
+        }
+    }
+
+    if ($restoreErrors.Count -gt 0) {
+        Write-Log "Bazı ayarlar geri yüklenemedi ($($restoreErrors.Count))" "WARNING" "Restore" ($restoreErrors -join [Environment]::NewLine)
+        return $false
+    }
+
+    $journal.Restored = $true
+    $journal | Add-Member -MemberType NoteProperty -Name RestoredAt -Value (Get-Date).ToString("o") -Force
+    $journal | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $journalFile.FullName -Encoding UTF8 -Force
+    Write-Log "Önceki Optemiz ayarları geri yüklendi ($restoredCount kayıt)" "SUCCESS" "Restore" $journalFile.FullName
+    return $true
 }
 
 # ====================== INTERNET BAĞLANTISI KONTROLÜ ======================
@@ -238,23 +519,29 @@ function Test-InternetConnection {
 $global:StartSnapshot = $null
 $global:OperationCount = 0
 $global:SuccessCount = 0
+$global:WarningCount = 0
 $global:ErrorCount = 0
 $global:TaskFailed = $false
+$global:TaskWarning = $false
 
 function Get-SystemSnapshot {
     try {
         $osInfo = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
-        $drive = Get-PSDrive C -ErrorAction SilentlyContinue
+        $systemDrive = [string]$osInfo.SystemDrive
+        if ($systemDrive -notmatch '^[A-Za-z]:$') {
+            $systemDrive = [System.IO.Path]::GetPathRoot([string]$osInfo.WindowsDirectory).TrimEnd('\')
+        }
+        $drive = Get-PSDrive -Name $systemDrive.TrimEnd(':') -ErrorAction SilentlyContinue
         $totalRamGB = [math]::Round($osInfo.TotalVisibleMemorySize / 1MB, 2)
         $freeRamGB = [math]::Round($osInfo.FreePhysicalMemory / 1MB, 2)
         $usedRamGB = [math]::Round($totalRamGB - $freeRamGB, 2)
         $usedPct = if ($totalRamGB -gt 0) { [math]::Round(($usedRamGB / $totalRamGB) * 100, 1) } else { 0 }
-        $freeDiskGB = if ($drive) { [math]::Round($drive.Free / 1GB, 2) } else { 0 }
+        $freeDiskGB = if ($drive) { [math]::Round($drive.Free / 1GB, 2) } else { $null }
 
-        return @{ TotalRAM_GB=$totalRamGB; FreeRAM_GB=$freeRamGB; UsedRAM_GB=$usedRamGB; UsedRAM_Percent=$usedPct; FreeDiskSpace_GB=$freeDiskGB; Timestamp=Get-Date }
+        return @{ TotalRAM_GB=$totalRamGB; FreeRAM_GB=$freeRamGB; UsedRAM_GB=$usedRamGB; UsedRAM_Percent=$usedPct; FreeDiskSpace_GB=$freeDiskGB; SystemDrive=$systemDrive; Timestamp=Get-Date }
     } catch {
         Write-Log "Sistem snapshot hatası: $($_.Exception.Message)" "ERROR" "SystemMonitor"
-        return @{ TotalRAM_GB=0; FreeRAM_GB=0; UsedRAM_GB=0; UsedRAM_Percent=0; FreeDiskSpace_GB=0; Timestamp=Get-Date }
+        return @{ TotalRAM_GB=0; FreeRAM_GB=0; UsedRAM_GB=0; UsedRAM_Percent=0; FreeDiskSpace_GB=$null; SystemDrive=$null; Timestamp=Get-Date }
     }
 }
 
