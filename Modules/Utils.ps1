@@ -1,5 +1,5 @@
 # =============================================
-# Utils.ps1 - Optemiz v2.1.6
+# Utils.ps1 - Optemiz v2.1.5
 # Admin kontrol, error handling, merkezi menü
 # =============================================
 
@@ -76,7 +76,7 @@ function Save-HtmlReport {
             $lines.Add("    Başarılı: <span style=""color: #00ff88;"">$($global:SuccessCount)</span><br>")
             $lines.Add("    Hata: <span style=""color: #ff6666;"">$($global:ErrorCount)</span></p>")
             $lines.Add('</div>')
-            $version = if ($ScriptVersion) { $ScriptVersion } else { '2.1.6' }
+            $version = if ($ScriptVersion) { $ScriptVersion } else { '2.1.5' }
             $lines.Add("<div class=""footer"">Optemiz v$version | $((Get-Date).ToString('dd MMMM yyyy HH:mm:ss'))</div>")
         }
 
