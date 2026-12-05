@@ -1,5 +1,5 @@
 # =============================================
-# Utils.ps1 - Optemiz v2.1.5
+# Utils.ps1 - Optemiz v2.1.6
 # Admin kontrol, error handling, merkezi menü
 # =============================================
 
@@ -40,7 +40,7 @@ if (-not (Test-AdminRights)) {
 function Save-HtmlReport {
     try {
         $lines = New-Object 'System.Collections.Generic.List[string]'
-        $version = if ($ScriptVersion) { $ScriptVersion } else { '2.1.5' }
+        $version = if ($ScriptVersion) { $ScriptVersion } else { '2.1.6' }
         $lines.Add('<!DOCTYPE html>')
         $lines.Add('<html lang="tr">')
         $lines.Add('<head>')

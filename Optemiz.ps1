@@ -1,8 +1,8 @@
 # =============================================
-# Optemiz.ps1 - ANA SCRIPT v2.1.5
+# Optemiz.ps1 - ANA SCRIPT v2.1.6
 # =============================================
 
-$ScriptVersion = "2.1.5"
+$ScriptVersion = "2.1.6"
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ModulePath = "$ScriptRoot\Modules"
 

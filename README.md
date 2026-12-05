@@ -3,11 +3,18 @@
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 [![Latest Release](https://img.shields.io/github/v/release/ompekacar/Optemiz?label=latest%20release)](https://github.com/ompekacar/Optemiz/releases/latest)
 
-# 🚀 Optemiz v2.1.5
+# 🚀 Optemiz v2.1.6
 
 **Windows için güçlü, otomatik ve modern sistem bakım aracı**
 
 Optemiz; Windows sistemini tarayan, güvenli geçici dosyaları temizleyen, isteğe bağlı sistem ayarlarını yöneten ve sonuçları anlaşılır bir raporla sunan bir PowerShell aracıdır.
+
+## 🆕 v2.1.6 yenilikleri
+
+- Otomatik bakımda geçici dosya temizliği daha güvenli hale getirildi; kullanımda veya güvenli olmadığı belirlenen öğeler atlanır.
+- Optemiz'in değiştirdiği kayıt defteri, güç planı ve hizmet ayarları yedeklenir ve ana menüdeki **16. seçenekle** geri alınabilir.
+- SFC, DISM ve diğer bakım görevlerinin sonuçları daha doğru raporlanır; başarısızlıklar ve belirsiz sonuçlar başarı gibi gösterilmez.
+- Ultra Otomatik Bakım, gizlilik, performans ve oyun ayarlarını kullanıcı onayı olmadan değiştirmez.
 
 ---
 
@@ -89,7 +96,7 @@ Backups/Settings/
 
 ## 📥 İndirme ve Güncelleme
 
-- **[Optemiz v2.1.5 sürümünü indir](https://github.com/ompekacar/Optemiz/releases/tag/v2.1.5)**
+- **[Optemiz v2.1.6 sürümünü indir](https://github.com/ompekacar/Optemiz/releases/tag/v2.1.6)**
 - Menüde **15** seçeneğini kullanarak güncelleme kontrolü yapabilirsiniz.
 - Yeni sürüm yayımlandığında indirme bağlantısı menüde gösterilir.
 
@@ -119,7 +126,7 @@ Backups/Settings/
 
 Bu proje **MIT Lisansı** ile kişisel ve ticari kullanım için ücretsiz olarak sunulmaktadır.
 
-**Versiyon:** 2.1.5  
+**Versiyon:** 2.1.6
 **Son Güncelleme:** 5 Aralık 2026
 
 ---
