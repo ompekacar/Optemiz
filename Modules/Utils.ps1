@@ -12,6 +12,8 @@ if (-not (Test-Path $BackupRoot)) { New-Item -Path $BackupRoot -ItemType Directo
 $LogPath = "$LogFolder\optimization.log"
 $HtmlLogPath = "$LogFolder\optimization.html"
 $RunID = Get-Date -Format "yyyyMMdd_HHmmss"
+$script:HtmlLogRows = New-Object 'System.Collections.Generic.List[string]'
+$script:HtmlReportClosed = $false
 
 # ====================== ADMIN KONTROL ======================
 function Test-AdminRights {
@@ -30,6 +32,60 @@ if (-not (Test-AdminRights)) {
     Write-Host "   Lütfen Start-Optemiz.bat dosyasını 'Yönetici olarak çalıştır' seçeneğiyle açın." -ForegroundColor Yellow
     Start-Sleep -Seconds 3
     exit 1
+}
+
+function Save-HtmlReport {
+    try {
+        $lines = New-Object 'System.Collections.Generic.List[string]'
+        $lines.Add('<!DOCTYPE html>')
+        $lines.Add('<html lang="tr">')
+        $lines.Add('<head>')
+        $lines.Add('    <meta charset="UTF-8">')
+        $lines.Add('    <meta name="viewport" content="width=device-width, initial-scale=1.0">')
+        $lines.Add('    <title>Optemiz Bakım Raporu</title>')
+        $lines.Add('    <style>')
+        $lines.Add('        body { background: #111827; color: #e5e7eb; font-family: Consolas, monospace; margin: 20px; }')
+        $lines.Add('        h1 { color: #00ff88; text-align: center; }')
+        $lines.Add('        table { border-collapse: collapse; width: 100%; background: #1f2937; }')
+        $lines.Add('        th, td { border: 1px solid #374151; padding: 8px; text-align: left; vertical-align: top; }')
+        $lines.Add('        th { background: #374151; color: #ffffff; }')
+        $lines.Add('        td.time { white-space: nowrap; width: 90px; }')
+        $lines.Add('        td.level { width: 90px; font-weight: bold; }')
+        $lines.Add('        td.module { width: 130px; }')
+        $lines.Add('        tr.success td.level { color: #00ff88; }')
+        $lines.Add('        tr.warning td.level { color: #fbbf24; }')
+        $lines.Add('        tr.error td.level { color: #ff6666; }')
+        $lines.Add('        tr.info td.level { color: #38bdf8; }')
+        $lines.Add('        .summary-box { margin-top: 20px; padding: 12px; background: #1f2937; border: 1px solid #374151; }')
+        $lines.Add('        .footer { margin-top: 20px; text-align: center; color: #9ca3af; }')
+        $lines.Add('    </style>')
+        $lines.Add('</head>')
+        $lines.Add('<body>')
+        $lines.Add('<h1>🚀 Optemiz Bakım Raporu</h1>')
+        $lines.Add('<table>')
+        $lines.Add('    <thead><tr><th>Saat</th><th>Seviye</th><th>Modül</th><th>Mesaj</th></tr></thead>')
+        $lines.Add('    <tbody>')
+        foreach ($row in $script:HtmlLogRows) { $lines.Add($row) }
+        $lines.Add('    </tbody>')
+        $lines.Add('</table>')
+
+        if ($script:HtmlReportClosed) {
+            $lines.Add('<h2>📊 İşlem Özeti</h2>')
+            $lines.Add('<div class="summary-box">')
+            $lines.Add("    <p>Toplam İşlem: $($global:OperationCount)<br>")
+            $lines.Add("    Başarılı: <span style=""color: #00ff88;"">$($global:SuccessCount)</span><br>")
+            $lines.Add("    Hata: <span style=""color: #ff6666;"">$($global:ErrorCount)</span></p>")
+            $lines.Add('</div>')
+            $version = if ($ScriptVersion) { $ScriptVersion } else { '2.1.6' }
+            $lines.Add("<div class=""footer"">Optemiz v$version | $((Get-Date).ToString('dd MMMM yyyy HH:mm:ss'))</div>")
+        }
+
+        $lines.Add('</body>')
+        $lines.Add('</html>')
+        Set-Content -Path $HtmlLogPath -Value $lines.ToArray() -Encoding UTF8 -Force
+    } catch {
+        Write-Host "⚠️  HTML rapor yazma hatası: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
 }
 
 # ====================== GELIŞTIRILMIŞ LOGGING ======================
@@ -53,9 +109,16 @@ function Write-Log {
             "ERROR"   { "error" }
             default   { "info" }
         }
-
-        $HtmlLine = "<tr><td>$Time</td><td class='$Class'>$Level</td><td>$Module</td><td>$([System.Security.SecurityElement]::Escape($Message))</td></tr>"
-        $HtmlLine | Add-Content -Path $HtmlLogPath -Encoding UTF8 -Force
+        $safeTime = [System.Security.SecurityElement]::Escape($Time)
+        $safeLevel = [System.Security.SecurityElement]::Escape($Level)
+        $safeModule = [System.Security.SecurityElement]::Escape($Module)
+        $safeMessage = [System.Security.SecurityElement]::Escape($Message)
+        if ($AdditionalInfo) {
+            $safeMessage += ' | ' + [System.Security.SecurityElement]::Escape($AdditionalInfo)
+        }
+        $safeMessage = $safeMessage -replace "`r`n|`n|`r", '<br>'
+        $script:HtmlLogRows.Add("<tr class='$Class'><td class='time'>$safeTime</td><td class='level'>$safeLevel</td><td class='module'>$safeModule</td><td>$safeMessage</td></tr>")
+        Save-HtmlReport
 
         switch ($Level) {
             "SUCCESS" { Write-Host "✓ [$Module] $Message" -ForegroundColor Green }
@@ -155,22 +218,22 @@ function Start-SystemMonitoring {
 }
 
 function Close-HtmlReport {
+    $script:HtmlReportClosed = $true
+    Save-HtmlReport
+}
+
+function Reset-HtmlReport {
+    $script:HtmlLogRows = New-Object 'System.Collections.Generic.List[string]'
+    $script:HtmlReportClosed = $false
+    Save-HtmlReport
+}
+
+function Open-HtmlReport {
     try {
-        $summaryHtml = @"
-    </table>
-    <h2>📊 İşlem Özeti</h2>
-    <div class="summary-box">
-        <p><span class="label">Toplam İşlem:</span> <span class="value">$($global:OperationCount)</span><br>
-        <span class="label">Başarılı:</span> <span class="value" style="color: #00ff88;">$($global:SuccessCount)</span><br>
-        <span class="label">Hata:</span> <span class="value" style="color: #ff6666;">$($global:ErrorCount)</span></p>
-    </div>
-    <div class="footer">Optemiz v$ScriptVersion | $((Get-Date).ToString("dd MMMM yyyy HH:mm:ss"))</div>
-</body>
-</html>
-"@
-        $summaryHtml | Add-Content -Path $HtmlLogPath -Encoding UTF8 -Force
+        Save-HtmlReport
+        Start-Process -FilePath $HtmlLogPath
     } catch {
-        Write-Log "HTML rapor kapatma hatası: $($_.Exception.Message)" "ERROR" "HtmlReport"
+        Write-Log "HTML rapor açılamadı: $($_.Exception.Message)" "ERROR" "System"
     }
 }
 

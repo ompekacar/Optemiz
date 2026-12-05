@@ -20,10 +20,10 @@ chcp 65001 | Out-Null
 Write-Log "Optemiz v$ScriptVersion başlatıldı" "SUCCESS" "Core"
 
 Clear-Host
-Write-Host "`n╔════════════════════════════════════════════════════════════╗" -ForegroundColor Magenta
+Write-Host "`n╔════════════════════════════════════════════════════════════╗" -ForegroundColor Green
 Write-Host "║           🚀 OPTEMIZ v$ScriptVersion                                    ║" -ForegroundColor White
 Write-Host "║          Güçlü ve Tam Otomatik Sistem Bakım Aracı          ║" -ForegroundColor Magenta
-Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Magenta
+Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Green
 Write-Host "   Geliştirici : Grok & Oğuz" -ForegroundColor DarkCyan
 Write-Host "   Versiyon    : $ScriptVersion | Tarih: $(Get-Date -Format 'dd.MM.yyyy')" -ForegroundColor DarkCyan
 Write-Host ""
@@ -116,6 +116,7 @@ function Show-FinalReport {
 }
 
 function Start-UltraAutoMaintenance {
+    Reset-HtmlReport
     Clear-Host
     Write-Host "🔥 ULTRA OTOMATİK BAKIM BAŞLATILIYOR" -ForegroundColor Red
     Start-SystemMonitoring
@@ -168,7 +169,7 @@ function Start-UltraAutoMaintenance {
             catch { $global:TaskFailed=$true; Write-Log "Gizlilik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
         @{Name="Network"; Action={
-            try { $dns=Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/flushdns"); if($dns.ExitCode -eq 0){Write-Log "DNS önbelleği temizlendi; IP release/renew atlandı" "SUCCESS" "UltraAuto"}else{Write-Log "DNS temizleme başarısız; IP release/renew atlandı" "WARNING" "UltraAuto" "Kod: $($dns.ExitCode)"} }
+            try { $dns=Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/flushdns"); if($dns.ExitCode -eq 0){Write-Log "DNS önbelleği temizlendi; IP release/renew atlandı" "SUCCESS" "UltraAuto"} else { Write-Log "DNS önbelleği temizlenemedi" "WARNING" "UltraAuto" } }
             catch { $global:TaskFailed=$true; Write-Log "Ağ hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
         @{Name="Gaming"; Action={
@@ -190,8 +191,8 @@ function Start-UltraAutoMaintenance {
 
     $Duration=[math]::Round(((Get-Date)-$TotalStart).TotalMinutes,1)
     Write-Log "Ultra Otomatik Bakım tamamlandı - Süre: $Duration dakika" "SUCCESS" "UltraAuto"
-    Close-HtmlReport
     Show-FinalReport -Duration $Duration
+    Close-HtmlReport
 }
 
 function Check-Update {
@@ -204,25 +205,33 @@ function Check-Update {
 
 function Show-MainMenu {
     Clear-Host
-    Write-Host "`n╔════════════════════════════════════════════════════════════╗"
-    Write-Host "║               🚀 OPTEMIZ v$ScriptVersion - ANA MENÜ                 ║"
-    Write-Host "╚════════════════════════════════════════════════════════════╝"
-    Write-Host "   1. Sistem Taraması ve Onarım"
-    Write-Host "   2. Temizlik ve Optimizasyon"
-    Write-Host "   3. Performans Optimizasyonu"
-    Write-Host "   4. Gizlilik Ayarları"
-    Write-Host "   5. Ağ Optimizasyonu"
-    Write-Host "   6. Oyun Optimizasyonu"
-    Write-Host "   7. Driver Kontrol ve Yedekleme"
-    Write-Host "   8. RAM Tanılama"
-    Write-Host "   9. Disk Kontrol"
+    Write-Host "`n╔════════════════════════════════════════════════════════════╗" -ForegroundColor Green
+    Write-Host "║               🚀 OPTEMIZ v$ScriptVersion - ANA MENÜ                 ║" -ForegroundColor White
+    Write-Host "║            Tam Otomatik Sistem Bakım Aracı                 ║" -ForegroundColor Magenta
+    Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Green
+    Write-Host ""
+    Write-Host "   1.  Sistem Taraması ve Onarım"
+    Write-Host "   2.  Temizlik ve Optimizasyon"
+    Write-Host "   3.  Performans Optimizasyonu"
+    Write-Host "   4.  Gizlilik Ayarları"
+    Write-Host "   5.  Ağ Optimizasyonu"
+    Write-Host "   6.  Oyun Optimizasyonu"
+    Write-Host "   7.  Driver Kontrol ve Yedekleme"
+    Write-Host "   8.  RAM Test ve Tanılama"
+    Write-Host "   9.  Disk Kontrol ve Onarım"
     Write-Host "   10. BSOD Analizi"
-    Write-Host "   11. TÜMÜNÜ ÇALIŞTIR"
-    Write-Host "   12. ULTRA OTOMATİK BAKIM"
-    Write-Host "   13. Log Dosyasını Aç"
-    Write-Host "   14. Son Raporu Göster"
-    Write-Host "   15. Güncelleme Kontrolü"
-    Write-Host "   0. Çıkış"
+    Write-Host ""
+    Write-Host "   11. TÜMÜNÜ ÇALIŞTIR (Klasik Tam Bakım)"
+    Write-Host "   12. 🔥 ULTRA OTOMATİK BAKIM (Hiç Soru Yok)"
+    Write-Host ""
+    Write-Host "   13. 📊 Log'u Tarayıcıda Aç"
+    Write-Host "   14. 📋 Son Bakım Raporunu Göster"
+    Write-Host "   15. 🔄 Güncelleme Kontrolü"
+    Write-Host ""
+    Write-Host "   0.  Çıkış"
+    Write-Host ""
+    Write-Host "════════════════════════════════════════════════════════════"
+    Write-Host "   Seçiminizi yapın (0-15) →"
 }
 
 do {
@@ -239,9 +248,9 @@ do {
         "8" { Import-OptemizModule "RAMDiagnostics" }
         "9" { Import-OptemizModule "DiskRepair" }
         "10" { Import-OptemizModule "BSODAnalyzer" }
-        "11" { Start-SystemMonitoring; foreach($m in @("SystemScan","Cleanup","PerformanceTweaks","Privacy","NetworkOptimization","GamingOptimization","DriverFix","RAMDiagnostics","DiskRepair")){Import-OptemizModule $m}; Close-HtmlReport; Show-FinalReport }
+        "11" { Reset-HtmlReport; Start-SystemMonitoring; foreach($m in @("SystemScan","Cleanup","PerformanceTweaks","Privacy","NetworkOptimization","GamingOptimization","DriverFix","RAMDiagnostics","DiskRepair")){Import-OptemizModule $m}; Show-FinalReport; Close-HtmlReport }
         "12" { Start-UltraAutoMaintenance }
-        "13" { $p="$ScriptRoot\Logs\optimization.html"; if(Test-Path $p){Start-Process $p}else{Write-Host "Log bulunamadı" -ForegroundColor Yellow} }
+        "13" { Open-HtmlReport }
         "14" { Show-FinalReport }
         "15" { Check-Update }
         "0" { Write-Log "Optemiz kapatıldı" "SUCCESS" "System"; exit }
