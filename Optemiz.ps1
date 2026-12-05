@@ -108,7 +108,11 @@ function Show-FinalReport {
         }
 
         Write-Host ""
-        Write-Host "⚙️ CPU KULLANIMI: $cpuUsage %" -ForegroundColor Green
+        if ($cpuUsage -eq "Ölçülemedi") {
+            Write-Host "⚙️ CPU KULLANIMI: $cpuUsage" -ForegroundColor Yellow
+        } else {
+            Write-Host "⚙️ CPU KULLANIMI: $cpuUsage %" -ForegroundColor Green
+        }
         Write-Host ""
         Write-Host "✅ Bakım tamamlandı!" -ForegroundColor Green
         Write-Log "Final rapor gösterildi" "SUCCESS" "Optemiz"
@@ -116,6 +120,10 @@ function Show-FinalReport {
 }
 
 function Start-UltraAutoMaintenance {
+    $global:OperationCount = 0
+    $global:SuccessCount = 0
+    $global:ErrorCount = 0
+    $global:TaskFailed = $false
     Reset-HtmlReport
     Clear-Host
     Write-Host "🔥 ULTRA OTOMATİK BAKIM BAŞLATILIYOR" -ForegroundColor Red
@@ -127,16 +135,23 @@ function Start-UltraAutoMaintenance {
             try {
                 Write-Log "SFC taraması başlatılıyor..." "INFO" "UltraAuto"
                 $sfc = Invoke-NativeCommand -AllowNonZero -FilePath "sfc.exe" -Arguments @("/scannow")
-                Write-Log "SFC tamamlandı; çıkış kodu: $($sfc.ExitCode)" "INFO" "UltraAuto" $sfc.Output
+                if ($sfc.ExitCode -eq 0) {
+                    Write-Log "SFC taraması tamamlandı" "SUCCESS" "UltraAuto" $sfc.Output
+                } else {
+                    $global:TaskFailed = $true
+                    Write-Log "SFC taraması başarısız; çıkış kodu: $($sfc.ExitCode)" "WARNING" "UltraAuto" $sfc.Output
+                }
 
                 Write-Log "DISM Kontrolü yapılıyor..." "INFO" "UltraAuto"
                 $dism = Invoke-NativeCommand -AllowNonZero -FilePath "DISM.exe" -Arguments @("/Online", "/Cleanup-Image", "/CheckHealth")
-                if ($dism.ExitCode -eq 0 -and $dism.Output -match "(?i)(No component store corruption detected|bileşen|bozukluk|corruption)") {
-                    Write-Log "DISM: Sorun yok - Onarım atlanıyor" "SUCCESS" "UltraAuto"
-                } elseif ($dism.ExitCode -eq 0) {
-                    Write-Log "DISM sonucu diliç metne göre doğrulanamadı; onarım atlanıyor" "WARNING" "UltraAuto" $dism.Output
+                if ($dism.ExitCode -ne 0) {
+                    $global:TaskFailed = $true
+                    Write-Log "DISM kontrolü başarısız; çıkış kodu: $($dism.ExitCode)" "WARNING" "UltraAuto" $dism.Output
+                } elseif ($dism.Output -match "(?i)(No component store corruption detected|Bileşen deposunda bozulma algılanmadı)") {
+                    Write-Log "DISM: Bileşen deposunda bozulma saptanmadı" "SUCCESS" "UltraAuto"
                 } else {
-                    Write-Log "DISM kontrolü başarısız; onarım atlanıyor" "WARNING" "UltraAuto" "Kod: $($dism.ExitCode)"
+                    $global:TaskFailed = $true
+                    Write-Log "DISM sonucu temiz olarak doğrulanamadı; otomatik onarım yapılmadı" "WARNING" "UltraAuto" $dism.Output
                 }
             } catch { $global:TaskFailed = $true; Write-Log "Sistem taraması hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
@@ -178,7 +193,15 @@ function Start-UltraAutoMaintenance {
             catch { $global:TaskFailed=$true; Write-Log "Gizlilik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
         @{Name="Network"; Action={
-            try { $dns=Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/flushdns"); if($dns.ExitCode -eq 0){Write-Log "DNS önbelleği temizlendi; IP release/renew atlandı" "SUCCESS" "UltraAuto"} else { Write-Log "DNS önbelleği temizlenemedi" "WARNING" "UltraAuto" } }
+            try {
+                $dns = Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/flushdns")
+                if ($dns.ExitCode -eq 0) {
+                    Write-Log "DNS önbelleği temizlendi; IP release/renew atlandı" "SUCCESS" "UltraAuto"
+                } else {
+                    $global:TaskFailed = $true
+                    Write-Log "DNS önbelleği temizlenemedi; çıkış kodu: $($dns.ExitCode)" "WARNING" "UltraAuto" $dns.Output
+                }
+            }
             catch { $global:TaskFailed=$true; Write-Log "Ağ hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
         @{Name="Gaming"; Action={
@@ -186,7 +209,15 @@ function Start-UltraAutoMaintenance {
             catch { $global:TaskFailed=$true; Write-Log "Oyun optimizasyonu hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
         @{Name="Driver"; Action={
-            try { $null=Invoke-NativeCommand -AllowNonZero -FilePath "pnputil.exe" -Arguments @("/scan-devices"); Write-Log "Driver taraması tamamlandı" "SUCCESS" "UltraAuto" }
+            try {
+                $driver = Invoke-NativeCommand -AllowNonZero -FilePath "pnputil.exe" -Arguments @("/scan-devices")
+                if ($driver.ExitCode -eq 0) {
+                    Write-Log "Driver taraması tamamlandı" "SUCCESS" "UltraAuto" $driver.Output
+                } else {
+                    $global:TaskFailed = $true
+                    Write-Log "Driver taraması başarısız; çıkış kodu: $($driver.ExitCode)" "WARNING" "UltraAuto" $driver.Output
+                }
+            }
             catch { $global:TaskFailed=$true; Write-Log "Driver tarama hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }
         }}
     )
@@ -199,7 +230,11 @@ function Start-UltraAutoMaintenance {
     }
 
     $Duration=[math]::Round(((Get-Date)-$TotalStart).TotalMinutes,1)
-    Write-Log "Ultra Otomatik Bakım tamamlandı - Süre: $Duration dakika" "SUCCESS" "UltraAuto"
+    if ($global:ErrorCount -gt 0) {
+        Write-Log "Ultra Otomatik Bakım tamamlandı; başarısız/eksik görev: $($global:ErrorCount) - Süre: $Duration dakika" "WARNING" "UltraAuto"
+    } else {
+        Write-Log "Ultra Otomatik Bakım tamamlandı - Süre: $Duration dakika" "SUCCESS" "UltraAuto"
+    }
     Show-FinalReport -Duration $Duration
     Close-HtmlReport
 }
