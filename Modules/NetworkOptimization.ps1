@@ -1,129 +1,82 @@
-﻿# =============================================
+# =============================================
 # NetworkOptimization.ps1 - Ağ Optimizasyonu
 # =============================================
 
 Write-Log "Ağ Optimizasyonu modülü başladı" "INFO" "NetworkOptimization"
 
+function Invoke-NetworkCommand {
+    param([string]$Description, [scriptblock]$Command)
+    try {
+        & $Command
+        Write-Log $Description "SUCCESS" "NetworkOptimization"
+        return $true
+    } catch {
+        Write-Log "$Description hatası: $($_.Exception.Message)" "WARNING" "NetworkOptimization"
+        return $false
+    }
+}
+
 function Show-NetMenu {
     Clear-Host
-    Write-Host "`n╔════════════════════════════════════════════════════════════╗" -ForegroundColor Green
-    Write-Host "║              🌐 AĞ OPTİMİZASYONU v2.1                        ║" -ForegroundColor Green
-    Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Green
+    Write-Host "`n╔═══════════════════════════════════════════════════════════╗" -ForegroundColor Green
+    Write-Host "║              🌐 AĞ OPTİMİZASYONU                          ║" -ForegroundColor Green
+    Write-Host "╚═══════════════════════════════════════════════════════════╝" -ForegroundColor Green
     Write-Host ""
-
-    Write-Host "   1. IP Yenile ve DNS Flush" -ForegroundColor Cyan
-    Write-Host "   2. Ağ Adaptörlerini Sıfırla" -ForegroundColor Cyan
-    Write-Host "   3. DNS Sunucularını Google Yap" -ForegroundColor Cyan
-    Write-Host "   4. Ağ Durumunu Göster" -ForegroundColor Cyan
-    Write-Host "   5. ⚡ Tam Ağ Optimizasyonu (Önerilen)" -ForegroundColor Magenta
+    Write-Host "   1. DNS Önbelleğini Temizle" -ForegroundColor Cyan
+    Write-Host "   2. IP Yenile (Release/Renew)" -ForegroundColor Yellow
+    Write-Host "   3. Ağ Adaptörlerini Sıfırla" -ForegroundColor Cyan
+    Write-Host "   4. DNS Sunucularını Google Yap" -ForegroundColor Cyan
+    Write-Host "   5. Ağ Durumunu Göster" -ForegroundColor Cyan
     Write-Host "   0. Ana Menüye Dön" -ForegroundColor Red
-    Write-Host "`n════════════════════════════════════════════════════════════" -ForegroundColor Cyan
-    Write-Host "   Seçiminiz → " -ForegroundColor Yellow -NoNewline
 }
 
 do {
     Show-NetMenu
-    $netChoice = Read-Host
+    $netChoice = Read-Host "Seçiminiz"
 
     switch ($netChoice) {
-        "1" { 
-            Write-Host "`n🔄 IP yenileniyor ve DNS temizleniyor..." -ForegroundColor Yellow
-            Write-Log "IP yenileme ve DNS flush başlatılıyor" "INFO" "NetworkOptimization"
-            try {
-                ipconfig /flushdns 2>&1 | Out-Null
-                ipconfig /release 2>&1 | Out-Null
-                ipconfig /renew 2>&1 | Out-Null
-                
-                Write-Log "IP yenileme ve DNS flush yapıldı" "SUCCESS" "NetworkOptimization"
-                Write-Host "✅ IP ve DNS yenilendi." -ForegroundColor Green
-            } catch {
-                Write-Log "IP yenileme hatası: $($_.Exception.Message)" "WARNING" "NetworkOptimization"
-                Write-Host "⚠️  IP yenilenemedi." -ForegroundColor Yellow
-            }
+        "1" {
+            Invoke-NetworkCommand "DNS önbelleği temizleme" { $null = Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/flushdns") } | Out-Null
         }
         "2" {
-            Write-Host "`n⚠️  Ağ adaptörleri sıfırlanıyor (Yeniden başlatma önerilir)..." -ForegroundColor Yellow
-            Write-Log "Ağ adaptörleri sıfırlanıyor" "INFO" "NetworkOptimization"
-            try {
-                Backup-Registry -ModuleName "Network" | Out-Null
-                
-                netsh winsock reset 2>&1 | Out-Null
-                netsh int ip reset 2>&1 | Out-Null
-                
-                Write-Log "Ağ adaptörleri sıfırlandı" "SUCCESS" "NetworkOptimization"
-                Write-Host "✅ Ağ sıfırlama tamamlandı. Yeniden başlatmanızı öneririm." -ForegroundColor Green
-            } catch {
-                Write-Log "Ağ sıfırlama hatası: $($_.Exception.Message)" "ERROR" "NetworkOptimization"
-                Write-Host "❌ Hata oluştu: $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host "⚠️  Bu işlem geçici olarak ağ bağlantısını kesebilir." -ForegroundColor Yellow
+            $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
+            if ($confirm -match '^[Ee]$') {
+                Invoke-NetworkCommand "IP release" { $null = Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/release") } | Out-Null
+                Invoke-NetworkCommand "IP renew" { $null = Invoke-NativeCommand -AllowNonZero -FilePath "ipconfig.exe" -Arguments @("/renew") } | Out-Null
             }
         }
         "3" {
-            Write-Host "`n🌍 DNS Google olarak ayarlanıyor..." -ForegroundColor Yellow
-            Write-Log "DNS ayarları değiştiriliyor (Google)" "INFO" "NetworkOptimization"
-            try {
-                netsh interface ip set dns "Wi-Fi" static 8.8.8.8 2>&1 | Out-Null
-                netsh interface ip add dns "Wi-Fi" 8.8.4.4 index=2 2>&1 | Out-Null
-                netsh interface ip set dns "Ethernet" static 8.8.8.8 2>&1 | Out-Null
-                netsh interface ip add dns "Ethernet" 8.8.4.4 index=2 2>&1 | Out-Null
-                
-                Write-Log "DNS Google olarak ayarlandı" "SUCCESS" "NetworkOptimization"
-                Write-Host "✅ DNS Google olarak değiştirildi (8.8.8.8, 8.8.4.4)." -ForegroundColor Green
-            } catch {
-                Write-Log "DNS ayarı hatası: $($_.Exception.Message)" "WARNING" "NetworkOptimization"
-                Write-Host "⚠️  DNS ayarı yapılamadı. Ağ adaptörü adını kontrol edin." -ForegroundColor Yellow
-            }
+            Invoke-NetworkCommand "Ağ adaptörleri sıfırlama" {
+                Backup-Registry -ModuleName "Network" | Out-Null
+                $null = Invoke-NativeCommand -AllowNonZero -FilePath "netsh.exe" -Arguments @("winsock", "reset")
+                $null = Invoke-NativeCommand -AllowNonZero -FilePath "netsh.exe" -Arguments @("int", "ip", "reset")
+                Write-Host "Yeniden başlatma önerilir." -ForegroundColor Yellow
+            } | Out-Null
         }
         "4" {
-            Write-Host "`n📡 Mevcut Ağ Durumu:" -ForegroundColor Cyan
-            Write-Log "Ağ durumu sorgulanıyor" "INFO" "NetworkOptimization"
-            try {
-                $netAdapters = Get-NetAdapter -ErrorAction Stop
-                if ($netAdapters) {
-                    $netAdapters | Select-Object Name, Status, LinkSpeed, MacAddress | Format-Table -AutoSize
-                    Write-Log "Ağ durumu görüntülendi" "SUCCESS" "NetworkOptimization"
-                } else {
-                    Write-Host "   Ağ adaptörü bulunamadı." -ForegroundColor Yellow
+            Invoke-NetworkCommand "DNS ayarlarını Google olarak değiştirme" {
+                foreach ($adapter in Get-NetAdapter -Physical -ErrorAction Stop | Where-Object Status -eq 'Up') {
+                    $name = $adapter.Name
+                    $null = Invoke-NativeCommand -AllowNonZero -FilePath "netsh.exe" -Arguments @("interface", "ip", "set", "dns", $name, "static", "8.8.8.8")
+                    $null = Invoke-NativeCommand -AllowNonZero -FilePath "netsh.exe" -Arguments @("interface", "ip", "add", "dns", $name, "8.8.4.4", "index=2")
                 }
-            } catch {
-                Write-Log "Ağ sorgusu hatası: $($_.Exception.Message)" "WARNING" "NetworkOptimization"
-                Write-Host "⚠️  Ağ bilgileri alınamadı." -ForegroundColor Yellow
-            }
+            } | Out-Null
         }
         "5" {
-            Write-Host "`n🚀 TAM AĞ OPTİMİZASYONU BAŞLIYOR..." -ForegroundColor Magenta
-            Write-Log "Tam ağ optimizasyonu başlatılıyor" "INFO" "NetworkOptimization"
             try {
-                Backup-Registry -ModuleName "Network_Full" | Out-Null
-                
-                Write-Host "   → DNS Flush yapılıyor..." -ForegroundColor Yellow
-                ipconfig /flushdns 2>&1 | Out-Null
-                
-                Write-Host "   → IP yenileniyor..." -ForegroundColor Yellow
-                ipconfig /release 2>&1 | Out-Null
-                ipconfig /renew 2>&1 | Out-Null
-                
-                Write-Host "   → Ağ sıfırlanıyor..." -ForegroundColor Yellow
-                netsh winsock reset 2>&1 | Out-Null
-                
-                Write-Log "Tam ağ optimizasyonu uygulandı" "SUCCESS" "NetworkOptimization"
-                Write-Host "✅ Tam ağ optimizasyonu tamamlandı!" -ForegroundColor Green
+                Get-NetAdapter -ErrorAction Stop | Select-Object Name, Status, LinkSpeed, MacAddress | Format-Table -AutoSize
+                Write-Log "Ağ durumu görüntülendi" "SUCCESS" "NetworkOptimization"
             } catch {
-                Write-Log "Tam ağ optimizasyonu hatası: $($_.Exception.Message)" "ERROR" "NetworkOptimization"
-                Write-Host "❌ Hata oluştu: $($_.Exception.Message)" -ForegroundColor Red
+                Write-Log "Ağ sorgusu hatası: $($_.Exception.Message)" "WARNING" "NetworkOptimization"
             }
         }
-        "0" { 
-            Write-Host "`nAna menüye dönülüyor..." -ForegroundColor Cyan
-            break 
-        }
-        default { 
-            Write-Host "❌ Geçersiz seçim! Lütfen 0-5 arasında seçim yapın." -ForegroundColor Red 
-        }
+        "0" { break }
+        default { Write-Host "❌ Geçersiz seçim!" -ForegroundColor Red }
     }
-    if ($netChoice -ne "0") { 
-        Read-Host "`nDevam etmek için Enter tuşuna basın..." 
-    }
-} while ($netChoice -ne "0")
-Clear-Host
 
+    if ($netChoice -ne "0") { Read-Host "`nDevam etmek için Enter tuşuna basın..." }
+} while ($netChoice -ne "0")
+
+Clear-Host
 Write-Log "NetworkOptimization modülü kapatıldı" "SUCCESS" "NetworkOptimization"
