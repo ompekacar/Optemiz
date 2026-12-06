@@ -128,7 +128,7 @@ Backups/Settings/
 Bu proje **MIT Lisansı** ile kişisel ve ticari kullanım için ücretsiz olarak sunulmaktadır.
 
 **Versiyon:** 2.1.6
-**Son Güncelleme:** 5 Aralık 2026
+**Son Güncelleme:** 6 Aralık 2026
 
 ---
 
