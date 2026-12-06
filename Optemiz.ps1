@@ -288,7 +288,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "   0.  Çıkış" -ForegroundColor Red
     Write-Host ""
-    Write-Host "════════════════════════════════════════════════════════════"
+    Write-Host "════════════════════════════════════════════════════════════" -ForegroundColor DarkGray
     Write-Host "   Seçiminizi yapın (0-16) →"
 }
 
@@ -315,5 +315,8 @@ do {
         "0" { Write-Log "Optemiz kapatıldı" "SUCCESS" "System"; exit }
         default { Write-Host "Geçersiz seçim" -ForegroundColor Red }
     }
-    if ($choice -ne "0") { Read-Host "Devam etmek için Enter" }
+    if ($choice -ne "0") {
+        Write-Host "`nDevam etmek için Enter'a basın" -ForegroundColor DarkGray -NoNewline
+        [void][Console]::ReadLine()
+    }
 } while($true)
