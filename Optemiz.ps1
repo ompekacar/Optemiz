@@ -267,26 +267,26 @@ function Show-MainMenu {
     Write-Host "║            Tam Otomatik Sistem Bakım Aracı                 ║" -ForegroundColor Magenta
     Write-Host "╚════════════════════════════════════════════════════════════╝" -ForegroundColor Green
     Write-Host ""
-    Write-Host "   1.  Sistem Taraması ve Onarım"
-    Write-Host "   2.  Temizlik ve Optimizasyon"
-    Write-Host "   3.  Performans Optimizasyonu"
-    Write-Host "   4.  Gizlilik Ayarları"
-    Write-Host "   5.  Ağ Optimizasyonu"
-    Write-Host "   6.  Oyun Optimizasyonu"
-    Write-Host "   7.  Driver Kontrol ve Yedekleme"
-    Write-Host "   8.  RAM Test ve Tanılama"
-    Write-Host "   9.  Disk Kontrol ve Onarım"
-    Write-Host "   10. BSOD Analizi"
+    Write-Host "   1.  Sistem Taraması ve Onarım" -ForegroundColor Cyan
+    Write-Host "   2.  Temizlik ve Optimizasyon" -ForegroundColor Cyan
+    Write-Host "   3.  Performans Optimizasyonu" -ForegroundColor Cyan
+    Write-Host "   4.  Gizlilik Ayarları" -ForegroundColor Cyan
+    Write-Host "   5.  Ağ Optimizasyonu" -ForegroundColor Cyan
+    Write-Host "   6.  Oyun Optimizasyonu" -ForegroundColor Cyan
+    Write-Host "   7.  Driver Kontrol ve Yedekleme" -ForegroundColor Cyan
+    Write-Host "   8.  RAM Test ve Tanılama" -ForegroundColor Cyan
+    Write-Host "   9.  Disk Kontrol ve Onarım" -ForegroundColor Cyan
+    Write-Host "   10. BSOD Analizi" -ForegroundColor Cyan
     Write-Host ""
-    Write-Host "   11. TÜMÜNÜ ÇALIŞTIR (Klasik Tam Bakım)"
-    Write-Host "   12. 🔥 ULTRA OTOMATİK BAKIM (Tarama, Temizlik, DNS, Sürücü)"
+    Write-Host "   11. TÜMÜNÜ ÇALIŞTIR (Klasik Tam Bakım)" -ForegroundColor Yellow
+    Write-Host "   12. 🔥 ULTRA OTOMATİK BAKIM (Tarama, Temizlik, DNS, Sürücü)" -ForegroundColor Magenta
     Write-Host ""
-    Write-Host "   13. 📊 Log'u Tarayıcıda Aç"
-    Write-Host "   14. 📋 Son Bakım Raporunu Göster"
-    Write-Host "   15. 🔄 Güncelleme Kontrolü"
-    Write-Host "   16. ↩️  Son Optemiz Ayar Değişikliklerini Geri Al"
+    Write-Host "   13. 📊 Log'u Tarayıcıda Aç" -ForegroundColor Green
+    Write-Host "   14. 📋 Son Bakım Raporunu Göster" -ForegroundColor Green
+    Write-Host "   15. 🔄 Güncelleme Kontrolü" -ForegroundColor Green
+    Write-Host "   16. ↩️  Son Optemiz Ayar Değişikliklerini Geri Al" -ForegroundColor DarkCyan
     Write-Host ""
-    Write-Host "   0.  Çıkış"
+    Write-Host "   0.  Çıkış" -ForegroundColor Red
     Write-Host ""
     Write-Host "════════════════════════════════════════════════════════════"
     Write-Host "   Seçiminizi yapın (0-16) →"
