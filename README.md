@@ -11,6 +11,8 @@ Optemiz; Windows sistemini tarayan, güvenli geçici dosyaları temizleyen, iste
 
 > ⚠️ **Uyarı:** Optemiz bazı Windows sistem ayarlarını değiştirebilir. İlk kullanımdan önce önemli verilerinizi yedeklemeniz önerilir. Onay isteyen işlemlerin açıklamalarını uygulamadan önce okuyun.
 
+![Optemiz v2.1.6 ana menüsü](assets/optemiz-menu.png)
+
 ## 🆕 v2.1.6 yenilikleri
 
 - Otomatik bakımda geçici dosya temizliği daha güvenli hale getirildi; kullanımda veya güvenli olmadığı belirlenen öğeler atlanır.
