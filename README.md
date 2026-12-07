@@ -9,6 +9,8 @@
 
 Optemiz; Windows sistemini tarayan, güvenli geçici dosyaları temizleyen, isteğe bağlı sistem ayarlarını yöneten ve sonuçları anlaşılır bir raporla sunan bir PowerShell aracıdır.
 
+> ⚠️ **Uyarı:** Optemiz bazı Windows sistem ayarlarını değiştirebilir. İlk kullanımdan önce önemli verilerinizi yedeklemeniz önerilir. Onay isteyen işlemlerin açıklamalarını uygulamadan önce okuyun.
+
 ## 🆕 v2.1.6 yenilikleri
 
 - Otomatik bakımda geçici dosya temizliği daha güvenli hale getirildi; kullanımda veya güvenli olmadığı belirlenen öğeler atlanır.
@@ -128,7 +130,7 @@ Backups/Settings/
 Bu proje **MIT Lisansı** ile kişisel ve ticari kullanım için ücretsiz olarak sunulmaktadır.
 
 **Versiyon:** 2.1.6
-**Son Güncelleme:** 6 Aralık 2026
+**Son Güncelleme:** 7 Aralık 2026
 
 ---
 
