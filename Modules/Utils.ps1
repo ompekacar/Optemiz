@@ -83,10 +83,10 @@ function Save-HtmlReport {
         $lines.Add('<header><h1>🚀 Optemiz Bakım Raporu</h1>')
         $lines.Add("<p class=""subtitle"">v$version · Oluşturulma: $((Get-Date).ToString('dd MMMM yyyy HH:mm:ss'))</p></header>")
         $lines.Add('<section class="summary-cards" aria-label="Kayıt özeti">')
-        $lines.Add("<div class=""summary-card""><span>Toplam kayıt</span><strong>$($script:HtmlLogRows.Count)</strong></div>")
-        $lines.Add("<div class=""summary-card success""><span>Başarılı</span><strong>$($script:HtmlLogCounts.success)</strong></div>")
-        $lines.Add("<div class=""summary-card warning""><span>Uyarı</span><strong>$($script:HtmlLogCounts.warning)</strong></div>")
-        $lines.Add("<div class=""summary-card error""><span>Hata</span><strong>$($script:HtmlLogCounts.error)</strong></div>")
+        $lines.Add("<div class=""summary-card""><span>Toplam log kaydı</span><strong>$($script:HtmlLogRows.Count)</strong></div>")
+        $lines.Add("<div class=""summary-card success""><span>Başarılı kayıt</span><strong>$($script:HtmlLogCounts.success)</strong></div>")
+        $lines.Add("<div class=""summary-card warning""><span>Uyarı kaydı</span><strong>$($script:HtmlLogCounts.warning)</strong></div>")
+        $lines.Add("<div class=""summary-card error""><span>Hata kaydı</span><strong>$($script:HtmlLogCounts.error)</strong></div>")
         $lines.Add('</section>')
         $lines.Add('<section class="filters" aria-label="Kayıt filtreleri">')
         $lines.Add('<label for="log-search">Kayıtlarda ara<input id="log-search" type="search" placeholder="Mesaj veya modül adı"></label>')
@@ -101,12 +101,12 @@ function Save-HtmlReport {
         $lines.Add('</table></div>')
 
         if ($script:HtmlReportClosed) {
-            $lines.Add('<h2>📊 İşlem Özeti</h2>')
+            $lines.Add('<h2>📊 Bakım Görevleri Özeti</h2>')
             $lines.Add('<div class="summary-box">')
-            $lines.Add("    <p>Toplam İşlem: $($global:OperationCount)<br>")
-            $lines.Add("    Başarılı: <span style=""color: #00ff88;"">$($global:SuccessCount)</span><br>")
-            $lines.Add("    Uyarı: <span style=""color: #f5c451;"">$($global:WarningCount)</span><br>")
-            $lines.Add("    Hata: <span style=""color: #ff6666;"">$($global:ErrorCount)</span></p>")
+            $lines.Add("    <p>Toplam görev: $($global:OperationCount)<br>")
+            $lines.Add("    Başarılı görev: <span style=""color: #00ff88;"">$($global:SuccessCount)</span><br>")
+            $lines.Add("    Uyarılı görev: <span style=""color: #f5c451;"">$($global:WarningCount)</span><br>")
+            $lines.Add("    Başarısız görev: <span style=""color: #ff6666;"">$($global:ErrorCount)</span></p>")
             $lines.Add('</div>')
         }
 
