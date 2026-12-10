@@ -121,9 +121,10 @@ Backups/Settings/
 
 ## 🛠️ Geliştiriciler
 
-- **Oğuz** ([@ompekacar](https://github.com/ompekacar))
-- **Grok** (xAI) - Kod ve mimari destek
-- **GitHub Copilot** - Kod geliştirme, hata düzeltme ve dokümantasyon desteği
+1. Oğuz (@ompekacar) - Proje sahibi ve ana geliştirici
+2. Grok (xAI) - Kod ve mimari destek
+3. GitHub Copilot - Kod geliştirme, hata düzeltme ve dokümantasyon desteği
+4. Microsoft Copilot - Analiz, hata ayıklama, PowerShell geliştirme ve dokümantasyon desteği
 
 ---
 
