@@ -216,19 +216,20 @@ function Get-OptemizSfcOutcome {
     if ($ExitCode -ne 0) {
         return [pscustomobject]@{ Level = "WARNING"; Message = "SFC başarısız oldu; çıkış kodu: $ExitCode" }
     }
-    if ($Output -match "(?i)(did not find any integrity violations|did not find any integrity issues|herhangi bir bütünlük ihlali bulmadı|bütünlük ihlali saptamadı)") {
+    $normalizedOutput = [string]$Output -replace '[\x00-\x08\x0B\x0C\x0E-\x1F]', ''
+    $normalizedOutput = $normalizedOutput -replace '\s+', ' '
+    if ($normalizedOutput -match "(?i)(did\s+not\s+find\s+any\s+integrity\s+(violations|issues)|herhangi\s+bir\s+bütünlük\s+ihlali\s+bulmadı|bütünlük\s+ihlali\s+saptamadı)") {
         return [pscustomobject]@{ Level = "SUCCESS"; Message = "SFC tamamlandı; bütünlük ihlali bulunmadı" }
     }
-    if ($Output -match "(?i)(successfully repaired|başarıyla onardı|başarıyla onarıldı)") {
+    if ($normalizedOutput -match "(?i)(successfully\s+repaired|başarıyla\s+onardı|başarıyla\s+onarıldı)") {
         return [pscustomobject]@{ Level = "SUCCESS"; Message = "SFC tamamlandı; bozuk dosyalar onarıldı" }
     }
-    if ($Output -match "(?i)(unable to fix some|could not repair|unable to repair|bazı.*onar(?:amadı|ılamadı)|onar(?:amadı|ılamadı).*bazı)") {
+    if ($normalizedOutput -match "(?i)(unable\s+to\s+fix\s+some|could\s+not\s+repair|unable\s+to\s+repair|bazı.*onar(?:amadı|ılamadı)|onar(?:amadı|ılamadı).*bazı)") {
         return [pscustomobject]@{ Level = "WARNING"; Message = "SFC tamamlandı; bazı dosyalar onarılamadı" }
     }
 
     return [pscustomobject]@{ Level = "INFO"; Message = "SFC tamamlandı; sonuç metni doğrulanamadı, ayrıntıyı inceleyin" }
 }
-
 # ====================== SAFE CLEANUP ======================
 function Invoke-OptemizTempCleanup {
     $folders = @($env:TEMP)
