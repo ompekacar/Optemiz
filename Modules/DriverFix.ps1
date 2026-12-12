@@ -109,6 +109,24 @@ function Get-OptemizDriverRestoreOutcome {
     }
 }
 
+function Resolve-OptemizDriverBackupPath {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    if ([System.IO.Path]::GetFileName($Path.TrimEnd('\')) -like "DriverBackup_*") {
+        return $Path
+    }
+
+    $backups = @(Get-ChildItem -LiteralPath $Path -Directory -Filter "DriverBackup_*" -Recurse -ErrorAction Stop)
+    if ($backups.Count -gt 1) {
+        throw "Birden fazla sürücü yedeği bulundu. Yüklemek istediğiniz DriverBackup_... klasörünün tam yolunu girin."
+    }
+    if ($backups.Count -eq 1) {
+        return $backups[0].FullName
+    }
+
+    return $Path
+}
+
 function Show-DriverMenu {
     Clear-Host
     Write-Host "`n╔════════════════════════════════════════════════════════════╗" -ForegroundColor Green
@@ -179,28 +197,32 @@ do {
                 $restorePath = $restorePath.Substring(1, $restorePath.Length - 2).Trim()
             }
             
-            Write-Log "Driver yüklemesi başlatılıyor" "INFO" "DriverFix" $restorePath
-            
             if (Test-Path -LiteralPath $restorePath -PathType Container) {
                 Write-Host "`n📥 Driver'lar yükleniyor..." -ForegroundColor Yellow
                 try {
+                    $requestedRestorePath = $restorePath
+                    $restorePath = Resolve-OptemizDriverBackupPath -Path $restorePath
+                    if ($restorePath -ne $requestedRestorePath) {
+                        Write-Host "Tek yedek klasörü bulundu; o yedek kullanılacak: $restorePath" -ForegroundColor Cyan
+                    }
+                    Write-Log "Driver yüklemesi başlatılıyor" "INFO" "DriverFix" $restorePath
+
                     $infFiles = Get-ChildItem -LiteralPath $restorePath -Filter "*.inf" -Recurse -File -ErrorAction Stop
                     if (-not $infFiles) { throw "Seçilen klasörde INF sürücüsü bulunamadı." }
                     $restoreResult = Invoke-NativeCommand -AllowNonZero -FilePath "pnputil.exe" -Arguments @("/add-driver", (Join-Path $restorePath "*.inf"), "/subdirs", "/install")
                     $restoreOutcome = Get-OptemizDriverRestoreOutcome -ExitCode $restoreResult.ExitCode -Output $restoreResult.Output
                     Write-Log $restoreOutcome.Message $restoreOutcome.Level "DriverFix" $restoreResult.Output
-                    switch ($restoreOutcome.Level) {
-                        "SUCCESS" { Write-Host "✅ $($restoreOutcome.Message)" -ForegroundColor Green }
-                        "INFO" { Write-Host "→ $($restoreOutcome.Message)" -ForegroundColor Cyan }
-                        "WARNING" { Write-Host "⚠️ $($restoreOutcome.Message)" -ForegroundColor Yellow }
-                        default { Write-Host "❌ $($restoreOutcome.Message)" -ForegroundColor Red }
-                    }
                     if ($restoreOutcome.Level -in @("SUCCESS", "INFO", "WARNING")) {
                         Write-Host "⚠️  Yeniden başlatma önerilir." -ForegroundColor Yellow
                     }
                 } catch {
-                    Write-Log "Driver yükleme hatası: $($_.Exception.Message)" "ERROR" "DriverFix"
-                    Write-Host "❌ Yükleme başarısız: $($_.Exception.Message)" -ForegroundColor Red
+                    if ($_.Exception.Message -like "Birden fazla sürücü yedeği bulundu.*") {
+                        Write-Log $_.Exception.Message "WARNING" "DriverFix" $restorePath
+                        Write-Host "⚠️ $($_.Exception.Message)" -ForegroundColor Yellow
+                    } else {
+                        Write-Log "Driver yükleme hatası: $($_.Exception.Message)" "ERROR" "DriverFix"
+                        Write-Host "❌ Yükleme başarısız: $($_.Exception.Message)" -ForegroundColor Red
+                    }
                 }
             } else {
                 Write-Host "❌ Klasör bulunamadı: $restorePath" -ForegroundColor Red
