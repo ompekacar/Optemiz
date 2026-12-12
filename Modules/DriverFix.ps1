@@ -135,11 +135,17 @@ do {
         }
         "3" {
             Write-Host "`n📁 Yedek klasörünün tam yolunu girin (örn: C:\Backups\Drivers\DriverBackup_20240101_1000)"
+            Write-Host "   Yolun çevresinde tırnak varsa otomatik kaldırılır." -ForegroundColor DarkGray
             $restorePath = Read-Host "Yol"
+            $restorePath = $restorePath.Trim()
+            if (($restorePath.StartsWith('"') -and $restorePath.EndsWith('"')) -or
+                ($restorePath.StartsWith("'") -and $restorePath.EndsWith("'"))) {
+                $restorePath = $restorePath.Substring(1, $restorePath.Length - 2).Trim()
+            }
             
             Write-Log "Driver yüklemesi başlatılıyor" "INFO" "DriverFix" $restorePath
             
-            if (Test-Path $restorePath) {
+            if (Test-Path -LiteralPath $restorePath -PathType Container) {
                 Write-Host "`n📥 Driver'lar yükleniyor..." -ForegroundColor Yellow
                 try {
                     $infFiles = Get-ChildItem -LiteralPath $restorePath -Filter "*.inf" -Recurse -File -ErrorAction Stop
@@ -153,7 +159,7 @@ do {
                     Write-Host "❌ Yükleme başarısız: $($_.Exception.Message)" -ForegroundColor Red
                 }
             } else {
-                Write-Host "❌ Klasör bulunamadı!" -ForegroundColor Red
+                Write-Host "❌ Klasör bulunamadı: $restorePath" -ForegroundColor Red
                 Write-Log "Driver yükleme klasörü bulunamadı" "WARNING" "DriverFix" $restorePath
             }
         }
