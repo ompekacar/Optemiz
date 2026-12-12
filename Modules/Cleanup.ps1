@@ -37,10 +37,12 @@ do {
             $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
             if ($confirm -match '^[Ee]$') {
                 $result = Invoke-OptemizTempCleanup
-                $details = $result.SkippedItems -join [Environment]::NewLine
-                if ($result.SkippedCount -gt 0) {
-                    Write-Log "Geçici dosya temizliği tamamlandı; kaldırılan öğe: $($result.RemovedCount), atlanan: $($result.SkippedCount)" "WARNING" "Cleanup" $details
-                } else {
+                if ($result.InUseCount -gt 0) {
+                    Write-Log "Kullanımda olan geçici öğe güvenlik için atlandı: $($result.InUseCount)" "INFO" "Cleanup" ($result.InUseItems -join [Environment]::NewLine)
+                }
+                if ($result.OtherSkippedCount -gt 0) {
+                    Write-Log "Temizlikte güvenlik veya erişim nedeniyle atlanan öğe: $($result.OtherSkippedCount)" "WARNING" "Cleanup" ($result.OtherSkippedItems -join [Environment]::NewLine)
+                } elseif ($result.InUseCount -eq 0) {
                     Write-Log "Geçici dosya temizliği tamamlandı; kaldırılan öğe: $($result.RemovedCount)" "SUCCESS" "Cleanup"
                 }
             } else {
@@ -88,10 +90,12 @@ do {
             $confirm = Read-Host "Devam etmek istiyor musunuz? (E/H)"
             if ($confirm -match '^[Ee]$') {
                 $result = Invoke-OptemizTempCleanup
-                $details = $result.SkippedItems -join [Environment]::NewLine
-                if ($result.SkippedCount -gt 0) {
-                    Write-Log "Güvenli tam temizlik tamamlandı; kaldırılan öğe: $($result.RemovedCount), atlanan: $($result.SkippedCount)" "WARNING" "Cleanup" $details
-                } else {
+                if ($result.InUseCount -gt 0) {
+                    Write-Log "Kullanımda olan geçici öğe güvenlik için atlandı: $($result.InUseCount)" "INFO" "Cleanup" ($result.InUseItems -join [Environment]::NewLine)
+                }
+                if ($result.OtherSkippedCount -gt 0) {
+                    Write-Log "Temizlikte güvenlik veya erişim nedeniyle atlanan öğe: $($result.OtherSkippedCount)" "WARNING" "Cleanup" ($result.OtherSkippedItems -join [Environment]::NewLine)
+                } elseif ($result.InUseCount -eq 0) {
                     Write-Log "Güvenli tam temizlik tamamlandı; kaldırılan öğe: $($result.RemovedCount)" "SUCCESS" "Cleanup"
                 }
             } else {

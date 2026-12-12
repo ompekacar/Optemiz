@@ -174,17 +174,17 @@ function Start-UltraAutoMaintenance {
         }}
         @{Name="Cleanup"; Action={
             try {
-                $skipped = 0
-                $skippedItems = New-Object 'System.Collections.Generic.List[string]'
                 $cleanup = Invoke-OptemizTempCleanup
-                $skipped = $cleanup.SkippedCount
-                $skippedItems.AddRange([string[]]$cleanup.SkippedItems)
 
-                if ($skippedItems.Count -gt 0) {
-                    $skippedDetails = $skippedItems -join [Environment]::NewLine
+                if ($cleanup.InUseCount -gt 0) {
+                    $inUseDetails = $cleanup.InUseItems -join [Environment]::NewLine
+                    Write-Log "Kullanımda olan geçici öğe güvenlik için atlandı: $($cleanup.InUseCount)" "INFO" "UltraAuto" $inUseDetails
+                }
+                if ($cleanup.OtherSkippedCount -gt 0) {
+                    $skippedDetails = $cleanup.OtherSkippedItems -join [Environment]::NewLine
                     $global:TaskWarning = $true
-                    Write-Log "Temizlik tamamlandı. Atlanan geçici öğe sayısı: $skipped" "WARNING" "UltraAuto" $skippedDetails
-                } else {
+                    Write-Log "Temizlikte güvenlik veya erişim nedeniyle atlanan öğe: $($cleanup.OtherSkippedCount)" "WARNING" "UltraAuto" $skippedDetails
+                } elseif ($cleanup.InUseCount -eq 0) {
                     Write-Log "Geçici dosya temizliği tamamlandı; kaldırılan öğe: $($cleanup.RemovedCount)" "SUCCESS" "UltraAuto"
                 }
             } catch { $global:TaskFailed = $true; Write-Log "Temizlik hatası: $($_.Exception.Message)" "ERROR" "UltraAuto" }

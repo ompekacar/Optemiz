@@ -112,7 +112,7 @@ Backups/Settings/
 - Ultra Otomatik Bakım performans, gizlilik veya güç ayarlarını değiştirmez.
 - Hizmet, güç planı ve gizlilik değişiklikleri kullanıcı seçimiyle uygulanır ve geri alma kaydı oluşturulur.
 - Ağ yığını sıfırlaması özel ağ yapılandırmalarını etkileyebilir ve geri alma kaydı oluşturmaz.
-- Kullanılmakta olan dosyalar temizlik sırasında atlanabilir.
+- Başka bir uygulamanın kullandığı geçici dosyalar güvenlik için silinmez; raporda bilgilendirme olarak gösterilir ve bakım uyarısı sayılmaz.
 - Ayarları geri almak için ana menüde **16** seçeneğini kullanın.
 - İlk çalıştırmada `Logs` ve `Backups` klasörleri otomatik oluşturulur.
 - İşletim sistemi dosyaları veya kritik servisler üzerinden hata oluşması halinde işlemi durdurup sonuçları kontrol edin.
@@ -133,7 +133,7 @@ Backups/Settings/
 Bu proje **MIT Lisansı** ile kişisel ve ticari kullanım için ücretsiz olarak sunulmaktadır.
 
 **Versiyon:** 2.1.6
-**Son Güncelleme:** 7 Aralık 2026
+**Son Güncelleme:** 12 Aralık 2026
 
 ---
 
