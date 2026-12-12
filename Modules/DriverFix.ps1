@@ -73,6 +73,42 @@ function Start-DriverUpdateCheck {
     }
 }
 
+function Get-OptemizDriverRestoreOutcome {
+    param(
+        [Parameter(Mandatory = $true)][int]$ExitCode,
+        [string]$Output = ""
+    )
+
+    $successfulPackages = [regex]::Matches($Output, '(?im)^\s*Driver package added successfully\.').Count
+    $failedPackages = [regex]::Matches($Output, '(?im)^\s*(Failed\b|Error\s*:|Failure\s*:|Driver package.*\b(failed|error)\b|Sürücü paketi.*(başarısız|eklenemedi)|Hata\s*:)').Count
+
+    if ($ExitCode -eq 0 -and $failedPackages -eq 0) {
+        return [pscustomobject]@{
+            Level = "SUCCESS"
+            Message = "Sürücü paketleri yüklendi veya zaten sistemde mevcut ($successfulPackages paket işlendi)"
+        }
+    }
+
+    if ($ExitCode -eq 259 -and $successfulPackages -gt 0 -and $failedPackages -eq 0) {
+        return [pscustomobject]@{
+            Level = "INFO"
+            Message = "PnPUtil $successfulPackages paketin başarıyla işlendiğini bildirdi; komut 259 çıkış koduyla sonlandı"
+        }
+    }
+
+    if ($successfulPackages -gt 0) {
+        return [pscustomobject]@{
+            Level = "WARNING"
+            Message = "PnPUtil bazı paketleri işledi ($successfulPackages başarılı paket); çıkış kodu: $ExitCode. Ayrıntıları kontrol edin"
+        }
+    }
+
+    return [pscustomobject]@{
+        Level = "ERROR"
+        Message = "Sürücü paketleri yüklenemedi; PnPUtil çıkış kodu: $ExitCode"
+    }
+}
+
 function Show-DriverMenu {
     Clear-Host
     Write-Host "`n╔════════════════════════════════════════════════════════════╗" -ForegroundColor Green
@@ -150,10 +186,18 @@ do {
                 try {
                     $infFiles = Get-ChildItem -LiteralPath $restorePath -Filter "*.inf" -Recurse -File -ErrorAction Stop
                     if (-not $infFiles) { throw "Seçilen klasörde INF sürücüsü bulunamadı." }
-                    $restoreResult = Invoke-NativeCommand -FilePath "pnputil.exe" -Arguments @("/add-driver", (Join-Path $restorePath "*.inf"), "/subdirs", "/install")
-                    Write-Log "Driver yükleme tamamlandı" "SUCCESS" "DriverFix" $restoreResult.Output
-                    Write-Host "✅ Yükleme tamamlandı." -ForegroundColor Green
-                    Write-Host "⚠️  Yeniden başlatma önerilir." -ForegroundColor Yellow
+                    $restoreResult = Invoke-NativeCommand -AllowNonZero -FilePath "pnputil.exe" -Arguments @("/add-driver", (Join-Path $restorePath "*.inf"), "/subdirs", "/install")
+                    $restoreOutcome = Get-OptemizDriverRestoreOutcome -ExitCode $restoreResult.ExitCode -Output $restoreResult.Output
+                    Write-Log $restoreOutcome.Message $restoreOutcome.Level "DriverFix" $restoreResult.Output
+                    switch ($restoreOutcome.Level) {
+                        "SUCCESS" { Write-Host "✅ $($restoreOutcome.Message)" -ForegroundColor Green }
+                        "INFO" { Write-Host "→ $($restoreOutcome.Message)" -ForegroundColor Cyan }
+                        "WARNING" { Write-Host "⚠️ $($restoreOutcome.Message)" -ForegroundColor Yellow }
+                        default { Write-Host "❌ $($restoreOutcome.Message)" -ForegroundColor Red }
+                    }
+                    if ($restoreOutcome.Level -in @("SUCCESS", "INFO", "WARNING")) {
+                        Write-Host "⚠️  Yeniden başlatma önerilir." -ForegroundColor Yellow
+                    }
                 } catch {
                     Write-Log "Driver yükleme hatası: $($_.Exception.Message)" "ERROR" "DriverFix"
                     Write-Host "❌ Yükleme başarısız: $($_.Exception.Message)" -ForegroundColor Red
