@@ -231,12 +231,28 @@ function Get-OptemizSfcOutcome {
     return [pscustomobject]@{ Level = "INFO"; Message = "SFC tamamlandı; sonuç metni doğrulanamadı, ayrıntıyı inceleyin" }
 }
 # ====================== SAFE CLEANUP ======================
+function Test-OptemizFileInUseException {
+    param([Parameter(Mandatory = $true)][System.Exception]$Exception)
+
+    $currentException = $Exception
+    while ($currentException) {
+        if (($currentException.HResult -band 0xFFFF) -in @(32, 33) -or
+            $currentException.Message -match "(?i)(being used by another process|used by another process|another process.*use|başka bir işlem.*kullan)") {
+            return $true
+        }
+        $currentException = $currentException.InnerException
+    }
+
+    return $false
+}
+
 function Invoke-OptemizTempCleanup {
     $folders = @($env:TEMP)
     if ($env:SystemRoot) { $folders += (Join-Path $env:SystemRoot "Temp") }
 
     $removed = 0
     $skipped = New-Object 'System.Collections.Generic.List[string]'
+    $inUse = New-Object 'System.Collections.Generic.List[string]'
     $visited = @{}
 
     foreach ($folder in $folders) {
@@ -272,7 +288,12 @@ function Invoke-OptemizTempCleanup {
                     Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
                     $removed++
                 } catch {
-                    $skipped.Add("$($item.FullName) | $($_.Exception.Message)")
+                    $detail = "$($item.FullName) | $($_.Exception.Message)"
+                    if (Test-OptemizFileInUseException -Exception $_.Exception) {
+                        $inUse.Add($detail)
+                    } else {
+                        $skipped.Add($detail)
+                    }
                 }
             }
         } catch {
@@ -282,8 +303,12 @@ function Invoke-OptemizTempCleanup {
 
     return [pscustomobject]@{
         RemovedCount = $removed
-        SkippedCount = $skipped.Count
-        SkippedItems = @($skipped)
+        SkippedCount = $skipped.Count + $inUse.Count
+        SkippedItems = @($skipped) + @($inUse)
+        OtherSkippedCount = $skipped.Count
+        OtherSkippedItems = @($skipped)
+        InUseCount = $inUse.Count
+        InUseItems = @($inUse)
     }
 }
 
